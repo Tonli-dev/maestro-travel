@@ -42,6 +42,7 @@ class CatalogPreviewTest extends TestCase
         $record = $type === 'trip' ? Trip::factory()->create() : Hotel::factory()->create();
         $url = CatalogAdminActions::previewUrl($record);
         $this->get($url)->assertRedirect('/admin/login');
+        $this->get($url.'999')->assertRedirect('/admin/login');
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
         $this->actingAs(User::factory()->active()->create())->get($url)->assertOk()
             ->assertSee('Privatni pregled')->assertSee('posljednje spremljene podatke')->assertSee('nema status Objavljeno')

@@ -24,7 +24,8 @@ class HotelResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Hoteli';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    // HotelResource.php
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
 
     protected static ?string $recordTitleAttribute = 'name';
 

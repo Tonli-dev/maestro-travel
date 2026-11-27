@@ -25,12 +25,12 @@ class TripForm
             Section::make('Osnovni podaci')->description('Naziv, objava i oznake putovanja.')->schema([
                 TextInput::make('title')->label('Naziv')->required()->maxLength(255),
                 CatalogFields::destination(),
+                CatalogFields::country(multiple: true),
                 Select::make('transport')->label('Prijevoz')->options([
                     'bus' => 'Autobus', 'plane' => 'Avion', 'own' => 'Vlastiti prijevoz',
                 ]),
                 CatalogFields::status()->helperText('Spremanje sa statusom Objavljeno odmah mijenja javnu ponudu. Pregled prikazuje samo posljednje spremljene podatke. Zvjezdicom u popisu putovanja objavljeno putovanje dodajete u naslovni karusel.'),
                 CatalogFields::labels('categories', 'category'),
-                CatalogFields::labels('regions', 'region'),
             ])->columns(2)->columnSpanFull(),
             Section::make('Termini')
                 ->description('Svaki termin ima datume, cijenu i dostupnost. Za sličan polazak koristite Dupliciraj pa promijenite datume.')

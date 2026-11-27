@@ -6,6 +6,7 @@ use App\Filament\Resources\Hotels\Pages\CreateHotel;
 use App\Filament\Resources\Hotels\Pages\EditHotel;
 use App\Filament\Resources\Labels\Pages\ManageLabels;
 use App\Filament\Resources\Trips\Pages\CreateTrip;
+use App\Models\Country;
 use App\Models\Departure;
 use App\Models\Hotel;
 use App\Models\HotelPackage;
@@ -18,6 +19,7 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -33,19 +35,21 @@ class SeasonalCatalogTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
     }
 
-    public function test_category_region_and_all_selected_hotel_amenities_are_shareable(): void
+    public function test_category_country_and_all_selected_hotel_amenities_are_shareable(): void
     {
+        Storage::fake('public');
         $this->seed(SeasonalShowcaseSeeder::class);
         $this->seed(SeasonalShowcaseSeeder::class);
         $summer = Label::where('slug', 'ljetovanje-2027')->sole();
-        $coast = Label::where('slug', 'jadran')->sole();
+        $croatia = Country::where('code', 'HR')->sole();
         $pool = Label::where('slug', 'bazen')->sole();
         $hotel = Hotel::sole();
-        $partial = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')->create(['status' => 'published']);
-        $partial->labels()->attach([$summer->id, $coast->id, $pool->id]);
+        $partial = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')
+            ->create(['status' => 'published', 'country_id' => $croatia->id]);
+        $partial->labels()->attach([$summer->id, $pool->id]);
         $inland = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
         $inland->labels()->attach($summer);
-        $base = ['category' => $summer->slug, 'region' => $coast->slug];
+        $base = ['category' => $summer->slug, 'country' => 'HR'];
         $hotels = ['type' => 'hotel'] + $base;
         $this->get(route('home', ['category' => $summer->slug]))->assertViewHas('offers', fn ($offers) => $offers->total() === 2);
         $this->get(route('home', $base))->assertOk()->assertViewHas('offers', fn ($offers) => $offers->total() === 1)
@@ -57,7 +61,8 @@ class SeasonalCatalogTest extends TestCase
             ->assertSee('Ukloni filtar: Besplatan parking')->assertDontSee('id="catalog-transport"', false);
         $this->get(route('home', $hotels + ['q' => 'nema rezultata', 'amenities' => ['bazen']]))
             ->assertOk()->assertSee('Trenutačno nema ponuda')->assertSee('Ukloni filtar: Bazen')->assertSee('Očisti filtre');
-        $this->get(route('hotels.show', $hotel->slug))->assertSeeTextInOrder(['Sadržaji hotela', 'Bazen', 'Besplatan parking', 'Privatna plaža']);
+        $this->get(route('hotels.show', $hotel->slug))->assertSeeTextInOrder(['Sadržaji', 'Bazen', 'Besplatan parking', 'Privatna plaža'])
+            ->assertDontSee('class="offer-labels"', false)->assertSee('class="hotel-amenities"', false);
         $this->actingAs(User::factory()->active()->create())->get(route('admin.preview.hotels', $hotel))
             ->assertOk()->assertSeeText('Privatna plaža');
     }
@@ -81,7 +86,7 @@ class SeasonalCatalogTest extends TestCase
         $published->labels()->attach($advent);
         $this->get('/')->assertSee('data-category="advent-2026"', false);
         $this->get('/?type=hotel')->assertDontSee('Advent 2026');
-        $this->get('/?region=unknown')->assertDontSee('data-category="advent-2026"', false);
+        $this->get('/?region=unknown')->assertSee('data-category="advent-2026"', false);
         $advent->update(['featured' => false]);
         $this->get('/')->assertSee('Advent 2026')->assertDontSee('data-category="advent-2026"', false);
     }
@@ -92,28 +97,28 @@ class SeasonalCatalogTest extends TestCase
         $region = Label::resolveName('region', 'Jadran');
         $pool = Label::resolveName('amenity', 'Bazen');
         Livewire::test(CreateHotel::class)
-            ->fillForm(['name' => 'Hotel uz more', 'destination' => 'Split', 'regions' => [$region->id], 'amenities' => [$pool->id]])
+            ->fillForm(['name' => 'Hotel uz more', 'destination' => 'Split', 'amenities' => [$pool->id]])
             ->callAction(TestAction::make('createOption')->schemaComponent('categories'), data: ['name' => 'Ljetovanje 2027'])
             ->assertHasNoFormErrors()->call('create')->assertHasNoFormErrors();
         $hotel = Hotel::sole();
         $summer = $hotel->categories()->sole();
-        $this->assertTrue($hotel->regions()->sole()->is($region));
+        $hotel->regions()->attach($region);
         $this->assertTrue($hotel->amenities()->sole()->is($pool));
         $edit = Livewire::test(EditHotel::class, ['record' => $hotel->id]);
         $edit->callAction(TestAction::make('createOption')->schemaComponent('categories'), data: ['name' => '  LJETOVANJE   2027  '])
             ->call('save')->assertHasNoFormErrors();
         $this->assertDatabaseCount('labels', 3);
         $this->assertDatabaseCount('hotel_labels', 3);
-        $edit->fillForm(['regions' => []])->call('save')->assertHasNoFormErrors();
-        $this->assertDatabaseCount('hotel_labels', 2);
+        $this->assertTrue($hotel->regions()->sole()->is($region));
         $this->assertTrue($hotel->categories()->sole()->is($summer));
 
-        Livewire::test(CreateTrip::class)->fillForm(['title' => 'Primjer', 'destination' => 'Split', 'regions' => [$pool->id]])
+        Livewire::test(CreateTrip::class)->fillForm(['title' => 'Primjer', 'destination' => 'Split', 'categories' => [$pool->id]])
             ->call('create')->assertHasFormErrors();
         $this->assertDatabaseCount('trip_labels', 0);
-        $admin = Livewire::test(ManageLabels::class);
-        $admin->callAction('create', data: ['kind' => 'region', 'name' => 'JADRAN']);
+        $admin = Livewire::test(ManageLabels::class)->assertCanNotSeeTableRecords([$region]);
+        $admin->callAction('create', data: ['kind' => 'region', 'name' => 'Nova regija'])->assertHasFormErrors(['kind']);
         $this->assertDatabaseCount('labels', 3);
+        $admin = Livewire::test(ManageLabels::class);
         $admin->callAction(TestAction::make('edit')->table($summer), data: ['name' => 'Ljeto 2027', 'featured' => true])->assertHasNoFormErrors();
         $summer->refresh();
         $this->assertSame('Ljeto 2027', $summer->name);
@@ -124,6 +129,20 @@ class SeasonalCatalogTest extends TestCase
         $this->get('/?type=hotel&category=ljetovanje-2027')->assertSeeText('Ljeto 2027')->assertViewHas('offers', fn ($offers) => $offers->total() === 1);
         $admin->callAction(TestAction::make('delete')->table($pool));
         $this->assertDatabaseMissing('hotel_labels', ['label_id' => $pool->id]);
+    }
+
+    public function test_labels_can_be_filtered_by_group(): void
+    {
+        $this->actingAs(User::factory()->active()->create());
+        $category = Label::resolveName('category', 'Advent 2026');
+        $amenity = Label::resolveName('amenity', 'Bazen');
+        $region = Label::resolveName('region', 'Jadran');
+
+        Livewire::test(ManageLabels::class)
+            ->assertCanSeeTableRecords([$category, $amenity])->assertCanNotSeeTableRecords([$region])
+            ->set('activeTab', 'kategorije')->assertCanSeeTableRecords([$category])->assertCanNotSeeTableRecords([$amenity, $region])
+            ->set('activeTab', 'sadrzaji')->assertCanSeeTableRecords([$amenity])->assertCanNotSeeTableRecords([$category, $region])
+            ->set('activeTab', 'sve')->assertCanSeeTableRecords([$category, $amenity])->assertCanNotSeeTableRecords([$region]);
     }
 
     public function test_category_featured_icon_toggles_with_one_click_and_other_groups_cannot_be_featured(): void
@@ -141,25 +160,24 @@ class SeasonalCatalogTest extends TestCase
         $admin->callTableColumnAction('featured', $category);
         $this->assertFalse($category->fresh()->featured);
 
-        foreach ([$region, $amenity] as $label) {
-            $admin->callTableColumnAction('featured', $label);
-            $this->assertFalse($label->fresh()->featured, $label->kind.' labels are never featured.');
-        }
+        $admin->assertCanNotSeeTableRecords([$region]);
+        $admin->callTableColumnAction('featured', $amenity);
+        $this->assertFalse($amenity->fresh()->featured);
     }
 
     public function test_pagination_keeps_filters_and_trip_listing_does_not_query_hotel_inventory(): void
     {
-        $coast = Label::resolveName('region', 'Jadran');
+        $country = Country::where('code', 'BA')->sole();
         Trip::factory()->count(14)->hasDepartures(1)->create(['status' => 'published', 'destination' => 'Orašje'])
-            ->each(fn (Trip $trip) => $trip->labels()->attach($coast));
+            ->each(fn (Trip $trip) => $trip->countries()->attach($country));
         DB::enableQueryLog();
-        $this->get('/?region=jadran&q=orasje')->assertOk()->assertViewHas('offers', function ($offers): bool {
-            $this->assertStringContainsString('region=jadran', $offers->nextPageUrl());
+        $this->get('/?country=BA&q=orasje')->assertOk()->assertViewHas('offers', function ($offers): bool {
+            $this->assertStringContainsString('country=BA', $offers->nextPageUrl());
 
             return $offers->count() === 12 && $offers->total() === 14;
         });
         $this->assertStringNotContainsString('hotel', implode(' ', array_column(DB::getQueryLog(), 'query')));
         DB::disableQueryLog();
-        $this->get('/?region=jadran&q=orasje&page=2')->assertViewHas('offers', fn ($offers) => $offers->count() === 2);
+        $this->get('/?country=BA&q=orasje&page=2')->assertViewHas('offers', fn ($offers) => $offers->count() === 2);
     }
 }

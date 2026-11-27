@@ -23,11 +23,11 @@ class HotelForm
             Section::make('Osnovni podaci')->description('Naziv, objava i oznake hotela.')->schema([
                 TextInput::make('name')->label('Naziv')->required()->maxLength(255),
                 CatalogFields::destination(),
+                CatalogFields::country(),
                 TextInput::make('address')->label('Adresa')->maxLength(255),
                 TextInput::make('stars')->label('Zvjezdice')->integer()->minValue(1)->maxValue(5),
                 CatalogFields::status(),
                 CatalogFields::labels('categories', 'category'),
-                CatalogFields::labels('regions', 'region'),
                 CatalogFields::labels('amenities', 'amenity'),
             ])->columns(2)->columnSpanFull(),
             Section::make('Paketi i termini')

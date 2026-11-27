@@ -101,15 +101,17 @@ class DestinationConsistencyTest extends TestCase
         $this->assertStringNotContainsString("d'Ora <b>')", $html, 'The suggestion is JSON-encoded, never interpolated raw.');
     }
 
-    public function test_place_without_country_is_matched_to_place_with_country(): void
+    public function test_legacy_destinations_suggest_only_the_place_and_keep_the_saved_text(): void
     {
-        Trip::factory()->create(['destination' => 'Istanbul, Turska']);
+        $trip = Trip::factory()->create(['destination' => 'Istanbul, Turska']);
         $destinations = app(Destinations::class);
 
-        $this->assertSame('Istanbul, Turska', $destinations->similar('Istanbul'));
-        $this->assertSame('Istanbul, Turska', $destinations->similar('Istambul'));
-        $this->assertSame('Istanbul, Turska', $destinations->similar('Istanbul, Turka'));
+        $this->assertSame(['Istanbul'], $destinations->all());
+        $this->assertSame('Istanbul', $destinations->canonical('istanbul'));
+        $this->assertSame('Istanbul', $destinations->similar('Istambul'));
         $this->assertNull($destinations->similar('Istanbul, Turska'));
         $this->assertNull($destinations->similar('Ankara'));
+        Livewire::test(EditTrip::class, ['record' => $trip->id])->call('save')->assertHasNoFormErrors();
+        $this->assertSame('Istanbul, Turska', $trip->fresh()->destination);
     }
 }

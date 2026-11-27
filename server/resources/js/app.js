@@ -1,15 +1,20 @@
+import { enhanceOfferGalleries } from './offer-gallery.js';
+
+const pageKey = () => window.location.pathname + window.location.search;
+let renderedPage = pageKey();
 document.documentElement.classList.add('js');
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isPlainClick = (event) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 const hero = document.querySelector('[data-catalog-hero]');
 if (hero) {
     const panels = [...hero.querySelectorAll('[data-hero-panel]')];
     let current = 0;
-    const select = (index) => {
+    const select = (index, announce = true) => {
         current = (index + panels.length) % panels.length;
         panels.forEach((panel, position) => {
             panel.hidden = position !== current;
-            panel.classList.toggle('destination-enter', position === current);
+            panel.classList.toggle('destination-enter', announce && position === current);
         });
         hero.querySelectorAll('[data-hero-background]').forEach((image) => {
             image.classList.toggle('is-active', Number(image.dataset.heroBackground) === current);
@@ -21,7 +26,7 @@ if (hero) {
             button.style.order = String(offset);
         });
         hero.querySelector('[data-hero-counter]').textContent = String(current + 1).padStart(2, '0');
-        hero.querySelector('[data-hero-status]').textContent = `${current + 1}. od ${panels.length}: ${panels[current].querySelector('h1').textContent}.`;
+        if (announce) hero.querySelector('[data-hero-status]').textContent = `${current + 1}. od ${panels.length}: ${panels[current].querySelector('.destination-title').textContent}.`;
     };
     hero.addEventListener('click', (event) => {
         const step = event.target.closest('[data-hero-step]');
@@ -38,15 +43,56 @@ if (hero) {
         select(current + (event.key === 'ArrowRight' ? 1 : -1));
         hero.querySelector('[data-hero-step="1"]').focus({ preventScroll: true });
     });
+    if (panels.length > 1) {
+        let swipeStart;
+        let suppressSwipeClick = false;
+        hero.addEventListener('pointerdown', (event) => {
+            if (!event.isPrimary) return;
+            suppressSwipeClick = false;
+            if (event.pointerType === 'touch') swipeStart = event;
+        });
+        hero.addEventListener('pointercancel', (event) => {
+            if (event.pointerId === swipeStart?.pointerId) swipeStart = undefined;
+        });
+        hero.addEventListener('pointerup', (event) => {
+            if (event.pointerId !== swipeStart?.pointerId) return;
+            const dx = event.clientX - swipeStart.clientX;
+            const dy = event.clientY - swipeStart.clientY;
+            swipeStart = undefined;
+            if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+            suppressSwipeClick = true;
+            const focusWasOnSlide = panels[current].contains(document.activeElement)
+                || document.activeElement?.matches('[data-hero-select]');
+            select(current + (dx < 0 ? 1 : -1));
+            if (focusWasOnSlide) hero.querySelector('[data-hero-step="1"]').focus({ preventScroll: true });
+        });
+        hero.addEventListener('click', (event) => {
+            if (!suppressSwipeClick || event.detail === 0) return;
+            suppressSwipeClick = false;
+            event.preventDefault();
+            event.stopPropagation();
+        }, { capture: true });
+        hero.classList.add('is-swipeable');
+        select(0, false);
+        hero.querySelectorAll('[data-hero-controls]').forEach((controls) => { controls.hidden = false; });
+    }
 }
 
-let whatsappObserver;
 function enhanceSurface(root = document) {
+    enhanceOfferGalleries(root);
+    root.querySelectorAll('[data-share-offer]').forEach((share) => {
+        share.querySelector('[data-share-button]').hidden = false;
+        const fallback = share.querySelector('[data-share-fallback]');
+        fallback.querySelector('summary').hidden = true;
+        fallback.hidden = true;
+    });
     root.querySelectorAll('img[data-catalog-image]').forEach((image) => {
         const showPlaceholder = () => {
+            // Same markup as resources/views/catalog/image-placeholder.blade.php.
             const placeholder = document.createElement('div');
-            placeholder.className = 'card-image-placeholder';
-            placeholder.textContent = 'Maestro Travel';
+            placeholder.className = ['card-image-placeholder', ...image.classList].join(' ');
+            if (image.dataset.heroBackground !== undefined) placeholder.dataset.heroBackground = image.dataset.heroBackground;
+            placeholder.innerHTML = '<span class="placeholder-mark" aria-hidden="true"><span>MAESTRO</span><span>travel</span></span>';
             placeholder.setAttribute('role', 'img');
             placeholder.setAttribute('aria-label', image.alt || 'Fotografija nije dostupna');
             image.replaceWith(placeholder);
@@ -54,36 +100,52 @@ function enhanceSurface(root = document) {
         if (image.complete && image.naturalWidth === 0) showPlaceholder();
         else image.addEventListener('error', showPlaceholder, { once: true });
     });
-    root.querySelectorAll('.term-options, [data-hotel-options], [data-trip-options]').forEach((group) => {
+    root.querySelectorAll('[data-hotel-options], [data-trip-options]').forEach((group) => {
         const buttons = [...group.querySelectorAll('[role="radio"]:not(:disabled)')];
         const selected = buttons.find((button) => button.getAttribute('aria-checked') === 'true') || buttons[0];
         buttons.forEach((button) => { button.tabIndex = button === selected ? 0 : -1; });
     });
-    whatsappObserver?.disconnect();
-    const floating = document.getElementById('whatsapp-floating');
-    if (floating && typeof IntersectionObserver !== 'undefined') {
-        const visible = new Set();
-        floating.classList.remove('is-redundant');
-        whatsappObserver = new IntersectionObserver((entries) => {
-            entries.forEach((entry) => entry.intersectionRatio >= .6 ? visible.add(entry.target) : visible.delete(entry.target));
-            floating.classList.toggle('is-redundant', visible.size > 0 && document.activeElement !== floating);
-        }, { threshold: [0, .6, 1] });
-        document.querySelectorAll('[data-whatsapp-context]').forEach((link) => whatsappObserver.observe(link));
-    }
 }
 enhanceSurface();
 
+document.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-share-button]');
+    if (!button) return;
+    const share = button.closest('[data-share-offer]');
+    const status = share.querySelector('[data-share-status]');
+    const fallback = share.querySelector('[data-share-fallback]');
+    const { shareTitle: title, shareText: text, shareUrl: url } = share.dataset;
+    status.textContent = '';
+    try {
+        if (typeof navigator.share === 'function') {
+            await navigator.share({ title, text, url });
+        } else {
+            await navigator.clipboard.writeText(url);
+            status.textContent = 'Poveznica je kopirana.';
+        }
+    } catch (error) {
+        if (error.name === 'AbortError' || !share.isConnected) return;
+        fallback.hidden = false;
+        fallback.open = true;
+        const input = fallback.querySelector('input');
+        input.focus();
+        input.select();
+        status.textContent = 'Kopirajte označenu poveznicu.';
+    }
+});
+
 let request;
 let searchTimer;
-async function navigateCatalog(url, { detail = false, replace = false, focusTerm = null } = {}) {
+async function navigateCatalog(url, { detail = false, replace = false, focusTerm = null, filterControl = null } = {}) {
     request?.abort();
     const controller = new AbortController();
     request = controller;
     const selector = detail ? '.catalog-detail' : '#ponude';
     const current = document.querySelector(selector);
-    const focusedControl = !detail && document.activeElement?.closest('.catalog-tools') ? document.activeElement.id : null;
-    const restoreFilterFocus = !detail && current.contains(document.activeElement);
+    const resultsStatus = detail ? null : document.querySelector('[data-catalog-results-status]');
+    if (resultsStatus) resultsStatus.textContent = '';
     const position = { left: window.scrollX, top: window.scrollY };
+    const initialFocus = document.activeElement;
     const listScroll = current.querySelector('.hotel-available-options, [data-departure-list]')?.scrollTop || 0;
     current.setAttribute('aria-busy', 'true');
     try {
@@ -93,44 +155,57 @@ async function navigateCatalog(url, { detail = false, replace = false, focusTerm
         const replacement = page.querySelector(selector);
         if (controller.signal.aborted) return;
         if (!replacement) throw new Error('Pregled više nije dostupan.');
+        const active = document.activeElement === initialFocus ? (filterControl ?? initialFocus) : document.activeElement;
+        const restoreFilterFocus = !detail && current.contains(active);
+        const restoreRecoveryFocus = restoreFilterFocus && active.closest('.catalog-recovery');
+        const disclosure = replacement.querySelector('[data-filter-disclosure]');
+        if (disclosure && current.querySelector('[data-filter-disclosure]')?.open) disclosure.open = true;
+        current.querySelector('.offer-gallery-dialog[open]')?.close();
         current.replaceWith(replacement);
-        const incomingWhatsapp = page.getElementById('whatsapp-floating');
-        const floating = document.getElementById('whatsapp-floating');
-        if (floating && incomingWhatsapp) floating.href = incomingWhatsapp.href;
-        else if (floating && !incomingWhatsapp) {
-            floating.remove();
-            document.body.classList.remove('has-whatsapp');
-        } else if (incomingWhatsapp) {
-            document.body.append(incomingWhatsapp);
-            document.body.classList.add('has-whatsapp');
-        }
+        // The dock carries the selected offer's WhatsApp and Viber text; take the new page's version.
+        const incomingDock = page.querySelector('[data-contact-dock]');
+        const dock = document.querySelector('[data-contact-dock]');
+        if (dock && incomingDock) dock.replaceWith(incomingDock);
+        const incomingWhatsapp = incomingDock?.querySelector('#whatsapp-floating');
+        if (incomingWhatsapp) document.querySelectorAll('.contact-whatsapp').forEach((link) => { link.href = incomingWhatsapp.href; });
         document.title = page.title;
         history[replace ? 'replaceState' : 'pushState']({ catalogNavigation: true }, '', url);
+        renderedPage = pageKey();
         enhanceSurface(replacement);
         const list = replacement.querySelector('.hotel-available-options, [data-departure-list]');
         if (list && (focusTerm?.startsWith('hotel-rate-') || list.matches('[data-departure-list]'))) list.scrollTop = listScroll;
-        if (restoreFilterFocus) {
-            const target = document.getElementById(focusedControl) || replacement.querySelector('.catalog-chip, .catalog-types [aria-current]');
+        if (restoreFilterFocus && !restoreRecoveryFocus) {
+            const target = (active.id && document.getElementById(active.id)) || replacement.querySelector('.catalog-chip, .catalog-types [aria-current]');
             target?.focus({ preventScroll: true });
         }
+        let detailFocus;
         if (focusTerm) {
-            const button = replacement.querySelector(`[data-term-id="${CSS.escape(focusTerm)}"]:not(:disabled)`)
-                || replacement.querySelector('[role="radio"][aria-checked="true"]');
-            button?.focus({ preventScroll: true });
-            if (list && button && list.contains(button)) {
-                const top = button.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+            detailFocus = replacement.querySelector(`[data-term-id="${CSS.escape(focusTerm)}"]:not(:disabled)`)
+                || replacement.querySelector('#hotel-date-heading, [data-trip-options] [role="radio"][aria-checked="true"]');
+            detailFocus?.focus({ preventScroll: true });
+            if (list && detailFocus && list.contains(detailFocus)) {
+                const top = detailFocus.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
                 if (top < list.scrollTop) list.scrollTop = top;
-                else if (top + button.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + button.offsetHeight - list.clientHeight;
+                else if (top + detailFocus.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + detailFocus.offsetHeight - list.clientHeight;
             }
             const status = replacement.querySelector('#term-selection-status');
-            if (status) status.textContent = replacement.dataset.selectionAnnouncement || replacement.querySelector('.selected-term-summary')?.textContent.trim()
-                || replacement.querySelector('.booking')?.textContent.trim();
+            if (status) status.textContent = replacement.dataset.selectionAnnouncement || '';
         }
         window.scrollTo({ ...position, behavior: 'instant' });
+        if (replacement.matches('[data-hotel-detail]')) {
+            detailFocus?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        }
+        if (restoreRecoveryFocus) {
+            const results = replacement.querySelector('#catalog-results');
+            results.focus({ preventScroll: true });
+            results.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        }
+        const count = replacement.querySelector('[data-catalog-result-count]');
+        if (resultsStatus && count) resultsStatus.textContent = count.textContent.trim();
     } catch (error) {
         if (error.name !== 'AbortError') window.location.assign(url);
     } finally {
-        current.removeAttribute('aria-busy');
+        if (request === controller) current.removeAttribute('aria-busy');
     }
 }
 
@@ -145,22 +220,27 @@ function searchUrl(form) {
 }
 document.addEventListener('click', (event) => {
     const link = event.target.closest('[data-catalog-filter]');
-    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!link || !isPlainClick(event)) return;
     event.preventDefault();
     clearTimeout(searchTimer);
     const url = new URL(link.href);
-    if (link.hasAttribute('data-offer-type') || link.hasAttribute('data-category')) {
+    if (link.hasAttribute('data-offer-type') || link.hasAttribute('data-category') || link.hasAttribute('data-clear-filter')) {
         const form = document.querySelector('[data-catalog-filters]');
         const params = searchUrl(form).searchParams;
-        if (link.hasAttribute('data-category')) params.set('category', link.dataset.category);
+        if (link.dataset.clearFilter) params.delete(link.dataset.clearFilter);
+        if (link.hasAttribute('data-category')) {
+            if (link.getAttribute('aria-current') === 'true') params.delete('category');
+            else params.set('category', link.dataset.category);
+        }
         if (link.hasAttribute('data-offer-type') && link.dataset.offerType !== params.get('type')) {
             params.set('type', link.dataset.offerType);
+            params.delete('max_price');
             params.delete('transport');
             params.delete('amenities[]');
         }
         url.search = params.toString();
     }
-    navigateCatalog(url);
+    navigateCatalog(url, { filterControl: link });
 });
 document.addEventListener('submit', (event) => {
     const form = event.target;
@@ -174,9 +254,9 @@ document.addEventListener('submit', (event) => {
     }
 });
 document.addEventListener('change', (event) => {
-    if (!event.target.matches('[data-catalog-filters] select, [data-catalog-filters] input[type="checkbox"]')) return;
+    if (!event.target.matches('[data-catalog-filters] select, [data-catalog-filters] input[name="max_price"], [data-catalog-filters] input[type="checkbox"]')) return;
     clearTimeout(searchTimer);
-    navigateCatalog(searchUrl(event.target.form));
+    navigateCatalog(searchUrl(event.target.form), { filterControl: event.target });
 });
 document.addEventListener('input', (event) => {
     if (!event.target.matches('[data-catalog-filters] input[name="q"]')) return;
@@ -186,7 +266,7 @@ document.addEventListener('input', (event) => {
     searchTimer = setTimeout(() => navigateCatalog(searchUrl(form), { replace: true }), 300);
 });
 document.addEventListener('keydown', (event) => {
-    const group = event.target.closest('.term-options, [data-hotel-options], [data-trip-options]');
+    const group = event.target.closest('[data-hotel-options], [data-trip-options]');
     if (!group || event.altKey || event.ctrlKey || event.metaKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const buttons = [...group.querySelectorAll('[role="radio"]:not(:disabled)')];
@@ -197,24 +277,14 @@ document.addEventListener('keydown', (event) => {
     buttons[index].focus({ preventScroll: true });
     buttons[index].form.requestSubmit(buttons[index]);
 });
-window.addEventListener('popstate', () => window.location.reload());
+// Back/forward between catalog states reloads that state. A jump to a section on the same page
+// (e.g. the header "Kontakt" link to #kontakt) also fires popstate and must only scroll, not reload.
+window.addEventListener('popstate', () => {
+    if (pageKey() !== renderedPage) window.location.reload();
+});
 
 document.addEventListener('change', (event) => {
     if (event.target.matches('[data-hotel-auto-submit]')) event.target.form.requestSubmit();
-});
-
-document.addEventListener('click', async (event) => {
-    if (!event.target.closest('[data-copy-message]')) return;
-    const text = document.getElementById('contact-message');
-    const status = document.getElementById('copy-status');
-    try {
-        await navigator.clipboard.writeText(text.value);
-        status.textContent = 'Podaci ponude su kopirani. Zalijepite ih u Viber razgovor.';
-    } catch {
-        text.focus();
-        text.select();
-        status.textContent = 'Automatsko kopiranje nije dostupno. Kopirajte označeni tekst.';
-    }
 });
 
 // Instagram's embed reports its content height; size the matching iframe so photo and caption fit.
@@ -273,3 +343,16 @@ if (posts) {
         else image.addEventListener('error', fallback, { once: true });
     });
 }
+
+// Floating contact dock: close when clicking elsewhere or pressing Escape.
+document.addEventListener('click', (event) => {
+    const dock = document.querySelector('[data-contact-dock]');
+    if (dock?.open && !dock.contains(event.target)) dock.open = false;
+});
+document.addEventListener('keydown', (event) => {
+    const dock = document.querySelector('[data-contact-dock]');
+    if (event.key === 'Escape' && dock?.open) {
+        dock.open = false;
+        dock.querySelector('summary')?.focus();
+    }
+});

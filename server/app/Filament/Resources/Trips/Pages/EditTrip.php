@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Trips\Pages;
 
+use App\Filament\Resources\CatalogPostAction;
 use App\Filament\Resources\Trips\TripResource;
 use App\Support\CatalogAdminActions;
 use Filament\Actions\DeleteAction;
@@ -18,6 +19,7 @@ class EditTrip extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            CatalogPostAction::make(),
             ...CatalogAdminActions::links(),
             DeleteAction::make(),
             RestoreAction::make(),

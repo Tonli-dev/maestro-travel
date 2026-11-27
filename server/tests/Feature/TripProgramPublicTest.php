@@ -7,6 +7,8 @@ use App\Models\Trip;
 use App\Models\TripProgram;
 use App\Models\User;
 use App\Support\CatalogAdminActions;
+use DOMDocument;
+use DOMXPath;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -28,8 +30,8 @@ class TripProgramPublicTest extends TestCase
     public function test_selected_departure_determines_the_three_or_five_day_program_and_inquiry(): void
     {
         [$trip, $short, $long] = $this->istanbul();
-        $first = Departure::factory()->for($trip)->create(['starts_at' => '2027-06-01', 'ends_at' => '2027-06-03', 'trip_program_id' => $short->id, 'price' => '299.00']);
-        $second = Departure::factory()->for($trip)->create(['starts_at' => '2027-07-01', 'ends_at' => '2027-07-05', 'trip_program_id' => $long->id, 'price' => '499.00']);
+        $first = Departure::factory()->for($trip)->create(['starts_at' => '2027-06-01', 'ends_at' => '2027-06-03', 'trip_program_id' => $short->id, 'price' => '529.90']);
+        $second = Departure::factory()->for($trip)->create(['starts_at' => '2027-07-01', 'ends_at' => '2027-07-05', 'trip_program_id' => $long->id, 'price' => '604.90']);
         $url = route('trips.show', $trip->slug);
 
         $this->get($url)->assertOk()
@@ -42,11 +44,38 @@ class TripProgramPublicTest extends TestCase
             ->assertSee('href="#program"', false);
         $this->assertStringContainsString('Program: Istanbul — 5 dana.', $response->viewData('message'));
         $this->assertStringContainsString('Program: Istanbul — 5 dana.', rawurldecode($response->viewData('whatsapp')));
-        $this->assertStringContainsString('Termin: 01.07.2027. – 05.07.2027. Program: Istanbul — 5 dana. 499,00 KM po osobi', $response->viewData('message'));
+        $this->assertStringContainsString('Termin: 01.07.2027. – 05.07.2027. Program: Istanbul — 5 dana. 604,90 KM po osobi', $response->viewData('message'));
         $this->assertStringContainsString('Program: Istanbul — 5 dana, 5 dana.', $this->announcement($response));
         foreach ($this->whatsappLinks($response) as $href) {
             $this->assertSame($response->viewData('whatsapp'), $href, 'Floating and inline contact use the same program context.');
         }
+        $document = new DOMDocument;
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent());
+        $xpath = new DOMXPath($document);
+        foreach (['//*[@class="trip-summary-price"]', '//*[@id="upit"]//*[@class="price trip-inquiry-price"]', '//button[@aria-checked="true"]//*[@class="trip-date-price"]'] as $part) {
+            $text = preg_replace('/\s+/', ' ', $xpath->query($part)->item(0)->textContent);
+            $this->assertStringContainsString('604,90 KM po osobi', $text);
+            $this->assertStringNotContainsString('529,90 KM', $text);
+        }
+        $this->assertStringNotContainsString('Drugi termini od', $response->getContent());
+        $this->assertSame($url.'?departure='.$second->id, $xpath->query('//*[@data-share-offer]')->item(0)->getAttribute('data-share-url'));
+
+        $second->update(['price' => null]);
+        $unknown = $this->get($url.'?departure='.$second->id)->assertOk();
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$unknown->getContent());
+        $xpath = new DOMXPath($document);
+        foreach (['//*[@class="trip-summary-price"]', '//*[@id="upit"]//*[@class="price trip-inquiry-price"]', '//button[@aria-checked="true"]//*[@class="trip-date-price"]'] as $part) {
+            $this->assertStringContainsString('Cijena na upit', $xpath->query($part)->item(0)->textContent);
+        }
+        $this->assertCount(0, $xpath->query('//*[@class="trip-summary-comparison"]'));
+
+        $preview = $this->actingAs(User::factory()->active()->create())
+            ->get(route('admin.preview.trips', [$trip->id, 'departure' => $second->id]))
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->assertDontSee('data-share-offer', false);
+        @$document->loadHTML('<?xml encoding="UTF-8">'.$preview->getContent());
+        $xpath = new DOMXPath($document);
+        $this->assertStringContainsString('Cijena na upit', $xpath->query('//*[@class="trip-summary-price"]')->item(0)->textContent);
+        $this->assertStringContainsString('Dugi 5', $xpath->query('//*[@id="program"]')->item(0)->textContent);
     }
 
     public function test_one_program_edit_is_reflected_in_every_departure_that_uses_it(): void
@@ -227,19 +256,19 @@ class TripProgramPublicTest extends TestCase
 
     private function announcement(TestResponse $response): string
     {
-        $document = new \DOMDocument;
+        $document = new DOMDocument;
         @$document->loadHTML('<?xml encoding="utf-8" ?>'.$response->getContent());
 
-        return (new \DOMXPath($document))->query('//*[@data-selection-announcement]')->item(0)->getAttribute('data-selection-announcement');
+        return (new DOMXPath($document))->query('//*[@data-selection-announcement]')->item(0)->getAttribute('data-selection-announcement');
     }
 
     /** @return list<string> */
     private function whatsappLinks(TestResponse $response): array
     {
-        $document = new \DOMDocument;
+        $document = new DOMDocument;
         @$document->loadHTML('<?xml encoding="utf-8" ?>'.$response->getContent());
         $links = [];
-        foreach ((new \DOMXPath($document))->query('//a[@data-whatsapp-context or @id="whatsapp-floating"]') as $link) {
+        foreach ((new DOMXPath($document))->query('//a[@data-whatsapp-context or @id="whatsapp-floating"]') as $link) {
             $links[] = $link->getAttribute('href');
         }
         $this->assertCount(2, $links);

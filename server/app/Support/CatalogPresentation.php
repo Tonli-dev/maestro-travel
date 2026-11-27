@@ -17,6 +17,8 @@ use Illuminate\Support\Str;
 
 class CatalogPresentation
 {
+    private const UPCOMING_DEPARTURE_DAYS = 14;
+
     public const BASES = [
         'person_package' => 'po osobi / paket',
         'room_package' => 'po sobi / paket',
@@ -37,14 +39,14 @@ class CatalogPresentation
         $query->whereDate('starts_at', '>=', now('Europe/Sarajevo')->toDateString());
     }
 
-    public function eligible(Builder $query): void
+    public function eligible(Builder|Relation $query): void
     {
         $this->future($query);
         $query->whereIn('availability', ['available', 'on_request']);
     }
 
     /** @return array<string, mixed> */
-    public function offer(Trip|Hotel $record): array
+    public function offer(Trip|Hotel $record, bool $matched = false, array $context = [], bool $highlightUpcoming = false): array
     {
         $isHotel = $record instanceof Hotel;
         $record->loadMissing($isHotel ? ['packages.rates' => $this->future(...)] : ['departures' => $this->future(...)]);
@@ -57,24 +59,59 @@ class CatalogPresentation
             <=> [$b['starts_at']->toDateString(), $b['id']])->values();
         $selectable = $options->where('selectable', true)->values();
         $minima = $selectable->whereNotNull('price')->groupBy('basis')->map(
-            fn (Collection $rows): array => $rows->sortBy(fn (array $row): int => (int) str_replace('.', '', $row['price']))->first(),
+            fn (Collection $rows): array => $rows->sort(fn (array $a, array $b): int => [
+                (int) str_replace('.', '', $a['price']), $a['starts_at']->toDateString(), $a['id'],
+            ] <=> [
+                (int) str_replace('.', '', $b['price']), $b['starts_at']->toDateString(), $b['id'],
+            ])->first(),
         )->values();
         $first = $selectable->first();
 
+        $upcomingLabel = $highlightUpcoming && ! $isHotel && $first !== null
+            ? $this->upcomingDepartureLabel($first['starts_at']->toDateString())
+            : null;
+        $match = $matched ? ($isHotel ? $first : ($minima->first() ?? $first)) : null;
+        if ($upcomingLabel !== null) {
+            $match = $first;
+        }
+        $display = $match ?? $first;
+        $parameters = [$record->slug];
+        if ($match !== null) {
+            $parameters += $isHotel ? ['package' => $match['package']->id, 'rate' => $match['id']] : ['departure' => $match['id']];
+        }
+
+        if ($context !== []) {
+            $parameters['catalog'] = $context;
+        }
+
         return [
+            'match' => $match,
             'record' => $record, 'type' => $isHotel ? 'hotel' : 'trip',
             'title' => $isHotel ? $record->name : $record->title,
-            'url' => route($isHotel ? 'hotels.show' : 'trips.show', $record->slug),
+            'url' => route($isHotel ? 'hotels.show' : 'trips.show', $parameters),
             'transport' => $isHotel ? null : (self::TRANSPORT[$record->transport] ?? null),
             'images' => collect($record->images ?? [])->map(fn (string $path): string => Storage::disk('public')->url($path))->all(),
             'options' => $options, 'selectable' => $selectable, 'minima' => $minima,
             'next_date' => $first ? $first['starts_at']->toDateString() : null,
-            'duration_label' => $first['duration_label'] ?? null,
-            'departure_place' => $first['departure_place'] ?? null,
-            'date_label' => $selectable->count() > 1
+            'upcoming_label' => $upcomingLabel,
+            'duration_label' => $display['duration_label'] ?? null,
+            'departure_place' => $display['departure_place'] ?? null,
+            'date_label' => $match === null && $selectable->count() > 1
                 ? $selectable->count().' termina · od '.$first['starts_at']->format('d.m.Y.')
-                : ($first ? $first['starts_at']->format('d.m.Y.').' – '.$first['ends_at']->format('d.m.Y.') : null),
+                : ($display ? $display['starts_at']->format('d.m.Y.').' – '.$display['ends_at']->format('d.m.Y.') : null),
         ];
+    }
+
+    private function upcomingDepartureLabel(string $startDate): ?string
+    {
+        $days = (int) today('Europe/Sarajevo')->diffInDays($startDate);
+
+        return match (true) {
+            $days === 0 => 'Polazak danas',
+            $days === 1 => 'Polazak sutra',
+            $days > 1 && $days <= self::UPCOMING_DEPARTURE_DAYS => 'Polazak za '.$days.' dana',
+            default => null,
+        };
     }
 
     /** @return array<string, mixed> */

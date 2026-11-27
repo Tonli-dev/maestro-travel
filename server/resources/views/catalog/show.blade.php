@@ -4,6 +4,9 @@
 @section('content')
 @php
     $record = $offer['record'];
+    $chooseDeparture = $offer['selectable']->count() > 1;
+    $minimum = $offer['minima']->first();
+    $comparePrices = $offer['selectable']->whereNotNull('price')->pluck('price')->unique()->count() > 1;
     $years = $offer['options']->flatMap(fn (array $option): array => [$option['starts_at']->year, $option['ends_at']->year]);
     $yearLabel = $years->isEmpty() ? null : ($years->min() === $years->max() ? $years->min().'.' : $years->min().'–'.$years->max().'.');
     $selectionAnnouncement = $selected
@@ -23,73 +26,95 @@
 </aside>
 @endif
 <div class="container detail catalog-detail trip-layout" data-selection-announcement="{{ $selectionAnnouncement }}">
-    <a class="back" href="{{ route('home', ['type' => 'trip']) }}#ponude">@include('catalog.icon', ['name' => 'left']) Sva putovanja</a>
+    @include('catalog.back-to-results', ['fallbackLabel' => 'Sva putovanja'])
     <header class="trip-heading">
         <h1>{{ $offer['title'] }}</h1>
-        <div class="trip-meta"><span>{{ $record->destination }}</span>@if($offer['transport'])<span>{{ $offer['transport'] }}</span>@endif</div>
-        @include('catalog.labels')
-    </header>
-    <div class="trip-introduction">
-        <div class="trip-media">
-            <figure class="trip-photo">
-                @if(!empty($offer['images']))<img data-catalog-image src="{{ $offer['images'][0] }}" alt="{{ $offer['title'] }}" width="850" height="650" fetchpriority="high">@else<div class="card-image-placeholder">Maestro Travel</div>@endif
-            </figure>
-            @if(count($offer['images']) > 1)
-                <div class="trip-gallery" aria-label="Galerija fotografija">@foreach(array_slice($offer['images'], 1) as $image)<a href="{{ $image }}" target="_blank" rel="noopener noreferrer" aria-label="Otvori fotografiju {{ $loop->iteration + 1 }}: {{ $offer['title'] }}"><img data-catalog-image src="{{ $image }}" alt="{{ $offer['title'] }} — fotografija {{ $loop->iteration + 1 }}" width="180" height="120" loading="lazy"></a>@endforeach</div>
+        <div class="trip-meta">
+            <span>{{ $record->destination }}</span>
+            @if($offer['transport'])<span>{{ $offer['transport'] }}</span>@endif
+            @if($selected)
+                <span>{{ $selected['duration_label'] }}</span>
+                @if($selected['departure_place'])<span>Polazak: {{ $selected['departure_place'] }}</span>@endif
             @endif
         </div>
-        <section class="trip-context" aria-labelledby="trip-about-heading">
-            <h2 id="trip-about-heading">O putovanju</h2>
-            @if($record->description)<p class="trip-description">{{ $record->description }}</p>@endif
-            @if($offer['minima']->isNotEmpty())<div class="trip-starting-price">@include('catalog.prices')</div>@elseif($offer['selectable']->isNotEmpty())<p>Cijena na upit</p>@endif
-            <p class="trip-intro">Odaberite termin koji vam odgovara. Za raspoloživost i dogovor javite se agenciji.</p>
-            <div class="trip-context-links">
-                <a class="text-link" href="#termini">Termini i cijene @include('catalog.icon', ['name' => 'right'])</a>
+        <section class="trip-offer-summary" aria-label="{{ $selected ? 'Odabrani termin' : 'Termini putovanja' }}">
+            @if($selected)
+                <div>
+                    <p class="trip-summary-label">Odabrani termin</p>
+                    <p class="trip-summary-dates">{{ $selected['starts_at']->format('d.m.Y.') }} – {{ $selected['ends_at']->format('d.m.Y.') }}</p>
+                </div>
+                <div>
+                    <p class="trip-summary-price">@include('catalog.amount', ['amount' => $selected['price']]) <span>{{ $selected['basis_label'] }}</span></p>
+                    <p class="trip-summary-availability">{{ $selected['availability_label'] }}</p>
+                </div>
+            @else
+                <p>Trenutačno nema aktualnih termina.</p>
+            @endif
+            <div class="trip-summary-links">
+                @if($chooseDeparture)
+                    <a href="#termini">Promijenite termin</a>
+                @endif
+                <a href="#upit">Vaš upit</a>
+            </div>
+        </section>
+    </header>
+    <div class="trip-introduction">
+        @include('catalog.offer-gallery', ['galleryType' => 'trip'])
+        @if($record->description || $itinerary)
+            <section class="trip-context" @if($record->description) aria-labelledby="trip-about-heading" @else aria-label="Poveznice za putovanje" @endif>
+                @if($record->description)<h2 id="trip-about-heading">O putovanju</h2><p class="trip-description">{{ $record->description }}</p>@endif
                 @if($itinerary)<a class="text-link" href="#program">Program putovanja @include('catalog.icon', ['name' => 'right'])</a>@endif
-            </div>
-        </section>
+            </section>
+        @endif
     </div>
-    <div class="trip-selection">
-        <section class="trip-dates" id="termini" aria-labelledby="term-heading">
-            <div class="trip-section-heading"><h2 id="term-heading">Odaberite termin</h2>@if($yearLabel)<span>{{ $yearLabel }}</span>@endif</div>
-            <p class="trip-date-help">Cijene su navedene po osobi. Raspoloživost potvrđuje agencija.</p>
-            @if($invalidSelection)<p class="notice" role="status">Odabrani termin nije dostupan ili ne pripada ovoj ponudi. @if($selected)Prikazan je prvi raspoloživi termin.@elseTrenutačno nema aktualnih termina.@endif</p>@endif
-            @if($offer['selectable']->isEmpty())<p class="notice">Trenutačno nema aktualnih termina. Za nove termine javite se agenciji.</p>@endif
-            <div class="trip-date-options" data-trip-options data-departure-list role="radiogroup" aria-labelledby="term-heading">
-                @foreach($offer['options'] as $option)
-                @php
-                    $isSelected = $selected && $selected['id'] === $option['id'];
-                    $minimum = $offer['minima']->first();
-                    $lowest = $option['selectable'] && $option['price'] !== null && $minimum && $option['price'] === $minimum['price'];
-                @endphp
-                <form class="trip-option-form" data-term-form method="get" action="{{ url()->current() }}#termini">
-                    <input type="hidden" name="departure" value="{{ $option['id'] }}">
-                    <button class="trip-date-choice" type="submit" role="radio" aria-checked="{{ $isSelected ? 'true' : 'false' }}" data-term-id="{{ $option['id'] }}" @disabled(!$option['selectable']) aria-label="{{ $option['starts_at']->format('d.m.Y.') }} do {{ $option['ends_at']->format('d.m.Y.') }} {{ $option['selectable'] ? $option['price_label'].' '.$option['basis_label'].'. ' : '' }}{{ $option['availability_label'] }}{{ $lowest ? '. Najniža cijena' : '' }}">
-                        <span class="trip-option-mark">@include('catalog.icon', ['name' => 'check'])</span>
-                        <span class="trip-date-copy"><span>{{ $option['range_label'] }}@if($option['starts_at']->year === $option['ends_at']->year) <small>{{ $option['starts_at']->year }}.</small>@endif</span><small>{{ $option['duration_label'] }}@if($option['departure_place']) · {{ $option['departure_place'] }}@endif</small><small>{{ $option['availability_label'] }}</small></span>
-                        <span class="trip-date-price">@if($option['selectable'])@include('catalog.amount', ['amount' => $option['price']])<small>{{ $lowest ? 'Najniža cijena' : $option['basis_label'] }}</small>@else<span>{{ $option['availability_label'] }}</span>@endif</span>
-                    </button>
-                </form>
-                @endforeach
+    <div @class(['trip-selection', 'trip-selection--simple' => ! $chooseDeparture]) @unless($chooseDeparture) id="termini" @endunless>
+        <section class="trip-dates" @if($chooseDeparture) id="termini" @endif aria-labelledby="term-heading">
+            <div class="trip-section-heading">
+                <h2 id="term-heading">{{ $chooseDeparture ? 'Odaberite termin' : ($selected ? 'Termin putovanja' : 'Termini putovanja') }}</h2>
+                @if($chooseDeparture && $yearLabel)<span>{{ $yearLabel }}</span>@endif
             </div>
+            @if($invalidSelection)
+                <p class="notice">Odabrani termin nije dostupan ili ne pripada ovoj ponudi.{{ $selected ? ' Prikazan je prvi raspoloživi termin.' : '' }}</p>
+            @endif
+            @if($chooseDeparture)
+                <a class="trip-selector-inquiry" href="#upit">Upit za odabrani termin</a>
+                <div class="trip-date-options" data-trip-options data-departure-list role="radiogroup" aria-labelledby="term-heading">
+                    @foreach($offer['options'] as $option)
+                        @include('catalog.trip-date')
+                    @endforeach
+                </div>
+            @endif
         </section>
-        <aside class="trip-inquiry" data-trip-inquiry aria-labelledby="trip-inquiry-heading">
+        <aside class="trip-inquiry" id="upit" data-trip-inquiry aria-labelledby="trip-inquiry-heading">
             <h2 id="trip-inquiry-heading">Vaš upit</h2>
             @if($selected)
-                <p class="trip-inquiry-dates">{{ $selected['starts_at']->format('d.m.Y.') }} – {{ $selected['ends_at']->format('d.m.Y.') }}</p>
-                <div class="price trip-inquiry-price">@include('catalog.amount', ['amount' => $selected['price']])<span>{{ $selected['basis_label'] }}</span></div>
-                <p class="trip-inquiry-availability">{{ $selected['availability_label'] }}</p>
+                <div class="trip-inquiry-departure">
+                    <p class="trip-inquiry-dates">{{ $selected['starts_at']->format('d.m.Y.') }} – {{ $selected['ends_at']->format('d.m.Y.') }}</p>
+                    <div class="price trip-inquiry-price">@include('catalog.amount', ['amount' => $selected['price']])<span>{{ $selected['basis_label'] }}</span></div>
+                    <p class="trip-inquiry-availability">{{ $selected['availability_label'] }}</p>
+                </div>
                 <dl class="trip-inquiry-facts">
                     <div><dt>Trajanje</dt><dd>{{ $selected['duration_label'] }}</dd></div>
                     @if($selected['departure_place'])<div><dt>Polazište</dt><dd>{{ $selected['departure_place'] }}</dd></div>@endif
                     @if(($itinerary['kind'] ?? null) === 'structured')<div><dt>Program</dt><dd>{{ $itinerary['name'] }}</dd></div>@endif
                 </dl>
-            @else
-                <p>Za nove termine i aktualne ponude javite se agenciji.</p>
             @endif
-            <div class="catalog-contact">@include('catalog.contact-actions', ['compact' => false])</div>
-            <p class="trip-confirmation">Raspoloživost i uvjete putovanja potvrđuje agencija.</p>
+            <div class="catalog-contact">
+                @include('catalog.contact-actions')
+                @unless($preview) @include('catalog.share-offer') @endunless
+            </div>
+            <p class="trip-confirmation">Raspoloživost i uvjete potvrđuje agencija.</p>
         </aside>
+        @unless($chooseDeparture)
+            @php($soldOut = $offer['options']->where('availability', 'sold_out'))
+            @if($soldOut->isNotEmpty())
+                <ul class="trip-sold-out" aria-label="Popunjeni termini">
+                    @foreach($soldOut as $option)
+                        <li><span>{{ $option['starts_at']->format('d.m.Y.') }} – {{ $option['ends_at']->format('d.m.Y.') }}</span><span>{{ $option['availability_label'] }}</span></li>
+                    @endforeach
+                </ul>
+            @endif
+        @endunless
     </div>
     <p class="sr-only" id="term-selection-status" role="status" aria-live="polite" aria-atomic="true"></p>
     @if($itinerary || $record->included || $record->excluded)
@@ -118,11 +143,13 @@
             @endswitch
         </section>
         @endif
+        @if($record->included || $record->excluded)
         <div class="trip-costs">
             @foreach(['included' => 'Što je uključeno?', 'excluded' => 'Dodatni troškovi'] as $field => $heading)
                 @if($record->$field)<section aria-labelledby="trip-{{ $field }}-heading"><h2 id="trip-{{ $field }}-heading">{{ $heading }}</h2><ul class="included">@foreach(preg_split('/\R/u', $record->$field, -1, PREG_SPLIT_NO_EMPTY) as $line)<li>{{ $line }}</li>@endforeach</ul></section>@endif
             @endforeach
         </div>
+        @endif
     </div>
     @endif
 </div>

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Country;
 use App\Models\Hotel;
 use App\Models\Trip;
 use Illuminate\Support\Collection;
@@ -12,7 +13,8 @@ use Illuminate\Support\Str;
  *
  * Destinations are free text; this suggests existing names, reuses the established spelling for
  * case/diacritic/spacing variants ("istanbul", "Bec" → "Istanbul", "Beč"), and flags likely typos
- * ("Istambul", or "Istanbul" when "Istanbul, Turska" exists) without silently changing them.
+ * ("Istambul") without silently changing them. Legacy entries with a country suffix supply
+ * the place name to suggestions.
  */
 class Destinations
 {
@@ -47,13 +49,9 @@ class Destinations
             return null;
         }
         $limit = mb_strlen($key) <= 5 ? 1 : 2;
-        $place = fn (string $value): string => trim(explode(',', $value, 2)[0]);
 
         return $this->known()
-            ->map(fn (string $name, string $knownKey): int => min(
-                levenshtein($key, $knownKey),
-                $place($key) === $key && $place($knownKey) !== $knownKey ? levenshtein($key, $place($knownKey)) : PHP_INT_MAX,
-            ))
+            ->map(fn (string $name, string $knownKey): int => levenshtein($key, $knownKey))
             ->filter(fn (int $distance): bool => $distance <= $limit)
             ->sort()->keys()
             ->map(fn (string $knownKey): string => $this->known()->get($knownKey))
@@ -73,11 +71,25 @@ class Destinations
     /** @return Collection<string, string> */
     private function known(): Collection
     {
-        return $this->known ??= Trip::query()->toBase()->select('destination')
+        if ($this->known !== null) {
+            return $this->known;
+        }
+
+        $countries = Country::pluck('search_name')->flip();
+
+        return $this->known = Trip::query()->toBase()->select('destination')
             ->unionAll(Hotel::query()->toBase()->select('destination'))
             ->pluck('destination')
             ->filter(fn (mixed $name): bool => is_string($name) && $this->clean($name) !== '')
-            ->map(fn (string $name): string => $this->clean($name))
+            ->map(function (string $name) use ($countries): string {
+                $name = $this->clean($name);
+                $comma = strrpos($name, ',');
+                if ($comma !== false && $comma > 0 && $countries->has($this->key(substr($name, $comma + 1)))) {
+                    return rtrim(substr($name, 0, $comma));
+                }
+
+                return $name;
+            })
             ->groupBy(fn (string $name): string => $this->key($name))
             ->map(fn (Collection $spellings): string => $spellings->countBy()->sortDesc()->keys()->first());
     }

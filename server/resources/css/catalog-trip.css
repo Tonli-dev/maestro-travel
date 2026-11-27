@@ -1,7 +1,15 @@
 /* Trips follow the hotel's overview, departure selection and single inquiry flow. */
 .trip-layout .trip-heading{margin-bottom:30px}
 .trip-layout .trip-heading h1{max-width:none;margin:0 0 16px}
-.trip-layout .trip-meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--muted)}
+.trip-layout .trip-meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.trip-layout .trip-offer-summary{display:flex;flex-wrap:wrap;align-items:center;gap:10px 32px;margin-top:18px;padding:13px 0;border-block:1px solid var(--line);line-height:1.45;overflow-wrap:anywhere}
+.trip-layout .trip-offer-summary>div{min-width:0}
+.trip-layout .trip-offer-summary p{margin:0}
+.trip-layout .trip-summary-label,.trip-layout .trip-summary-availability,.trip-layout .trip-summary-price>span{font-size:14px;color:var(--muted)}
+.trip-layout .trip-summary-dates{font-weight:600}
+.trip-layout .trip-summary-price strong{font-size:21px;white-space:nowrap}
+.trip-layout .trip-summary-links{display:flex;flex-wrap:wrap;align-items:center;gap:0 18px}
+.trip-layout .trip-summary-links a,.trip-layout .trip-selector-inquiry{display:inline-flex;align-items:center;flex-wrap:wrap;column-gap:4px;min-height:44px;color:var(--navy);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
 .trip-layout .trip-introduction{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:36px;align-items:start}
 .trip-layout .trip-media{display:grid;gap:12px;min-width:0}
 .trip-layout .trip-photo{position:relative;aspect-ratio:4/3;min-width:0;margin:0;overflow:hidden;border-radius:5px;background:#e2e5df}
@@ -12,15 +20,19 @@
 .trip-layout .trip-context,.trip-layout .trip-dates,.trip-layout .trip-inquiry,.trip-layout .trip-itinerary,.trip-layout .trip-costs{min-width:0}
 .trip-layout h2{font-size:32px;line-height:1.2;margin:0 0 16px}
 .trip-layout .trip-description{max-width:65ch;margin-bottom:24px;font-size:16px;line-height:1.8;white-space:pre-line;overflow-wrap:anywhere;color:var(--muted)}
-.trip-layout .trip-starting-price{margin-bottom:24px}
-.trip-layout .trip-starting-price .price strong{font-size:39px;white-space:normal;overflow-wrap:anywhere}
-.trip-layout .trip-intro{max-width:65ch;margin:0;color:var(--muted);font-size:14px;line-height:1.7}
-.trip-layout .trip-context-links{display:flex;flex-wrap:wrap;gap:12px 28px;margin-top:16px}
 .trip-layout .trip-selection{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:40px;align-items:start;border-top:1px solid var(--line);padding-top:32px;margin-top:32px}
-.trip-layout .trip-dates,.trip-layout .trip-program{scroll-margin-top:24px}
+.trip-layout .trip-dates,.trip-layout .trip-program,.trip-layout .trip-inquiry,.trip-layout .trip-selection--simple{scroll-margin-top:24px}
+.trip-layout .trip-selection--simple{grid-template-columns:minmax(0,1fr);gap:10px}
+.trip-layout .trip-selection--simple .trip-inquiry,.trip-layout .trip-sold-out{max-width:740px}
+.trip-layout .trip-selection--simple .trip-inquiry-departure{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 16px;margin-bottom:12px}
+.trip-layout .trip-selection--simple .trip-inquiry-departure p,.trip-layout .trip-selection--simple .trip-inquiry-price{margin:0}
+.trip-layout .trip-selection--simple .trip-inquiry-price strong{font-size:24px}
+.trip-layout .trip-selection--simple .trip-inquiry-price>span{display:inline;margin-left:5px}
+.trip-layout .trip-sold-out{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--line)}
+.trip-layout .trip-sold-out li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--muted)}
+.trip-layout .trip-selector-inquiry{display:none}
 .trip-layout .trip-section-heading{display:flex;align-items:baseline;justify-content:space-between;gap:16px}
 .trip-layout .trip-section-heading>span{font-size:13px;color:var(--muted);white-space:nowrap}
-.trip-layout .trip-date-help{font-size:14px;line-height:1.6;color:var(--muted);margin:0 0 16px}
 .trip-layout .notice{margin:16px 0}
 .trip-layout .trip-date-options{display:grid;border-top:1px solid var(--line);max-height:374px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:auto;scrollbar-color:#87988d #e8ebe5}
 .trip-layout .trip-option-form{display:contents}
@@ -40,6 +52,7 @@
 .trip-layout .trip-date-price strong>span{font-size:13px}
 .trip-layout .trip-date-price .amount-on-request{display:block;font-size:16px}
 .trip-layout .trip-date-price>small{display:block;font-size:13px;color:var(--muted);margin-top:3px}
+.trip-layout .trip-lowest-price{display:block;width:fit-content;margin:4px 0 0 auto}
 .trip-layout .trip-date-choice:disabled .trip-date-price{font-size:14px}
 .trip-layout .trip-inquiry{padding:25px;background:#efefe7;border-radius:5px}
 .trip-layout .trip-inquiry h2{font-size:31px;margin-bottom:18px}
@@ -55,7 +68,6 @@
 .trip-layout .trip-inquiry-facts dt{color:var(--muted)}
 .trip-layout .trip-inquiry-facts dd{min-width:0;margin:0;text-align:right;overflow-wrap:anywhere}
 .trip-layout .trip-inquiry .catalog-contact{margin:20px 0 0;gap:12px}
-.trip-layout .trip-inquiry .wa-action{width:100%;white-space:normal}
 .trip-layout .trip-confirmation{font-size:13px;line-height:1.7;color:var(--muted);margin:16px 0 0}
 .trip-layout .trip-program{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:40px;border-top:1px solid var(--line);padding-top:40px;margin-top:40px}
 .trip-layout .trip-costs{display:grid;align-content:start;gap:32px}
@@ -83,10 +95,12 @@
  .trip-layout .trip-heading{margin-bottom:24px}
  .trip-layout h2{font-size:clamp(26px,7.3vw,32px)}
  .trip-layout .trip-photo{aspect-ratio:4/3}
+ .trip-layout .trip-photo .offer-cover-icon{left:12px;right:auto}
  .trip-layout .trip-gallery{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 0 8px}
  .trip-layout .trip-gallery a{flex:0 0 100px;scroll-snap-align:start}
- .trip-layout .trip-description,.trip-layout .trip-starting-price{margin-bottom:20px}
- .trip-layout .trip-intro{font-size:16px}
+ .trip-layout .trip-description{margin-bottom:20px}
+ .trip-layout .trip-offer-summary{gap:8px 18px}
+ .trip-layout .trip-selector-inquiry{display:inline-flex;margin-bottom:8px}
  .trip-layout .trip-selection,.trip-layout .trip-program{padding-top:28px;margin-top:28px}
  .trip-layout .trip-date-choice{padding:14px 10px;gap:10px}
  .trip-layout .trip-date-price{max-width:125px}
@@ -97,5 +111,8 @@
  .trip-layout .trip-date-choice{grid-template-columns:17px minmax(0,1fr);gap:6px 10px}
  .trip-layout .trip-date-price{grid-column:2;max-width:none;text-align:left}
  .trip-layout .trip-date-price>small{display:inline;margin-left:8px}
+ .trip-layout .trip-lowest-price{margin-left:0}
  .trip-layout .trip-inquiry{padding:20px}
 }
+.trip-layout .trip-photo.trip-photo--empty{aspect-ratio:auto;height:clamp(96px,13vw,148px)}
+.trip-layout .trip-photo--empty .placeholder-mark{font-size:clamp(24px,5vw,36px)}

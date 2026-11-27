@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Models\Country;
 use App\Models\Label;
 use App\Support\CatalogPresentation;
 use App\Support\Destinations;
@@ -15,6 +16,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Js;
@@ -52,7 +54,7 @@ class CatalogFields
             ->dehydrateStateUsing(fn (?string $state): ?string => app(Destinations::class)->canonical($state))
             ->helperText(fn (?string $state): string => ($similar = app(Destinations::class)->similar($state))
                 ? 'Postoji slična destinacija „'.$similar.'“. Ako je to ista destinacija, odaberite postojeći naziv.'
-                : 'Odaberite postojeću destinaciju s popisa ili upišite novu.')
+                : 'Upišite grad ili više gradova, npr. Beč i Budimpešta.')
             ->hintAction(Action::make('useSimilarDestination')->icon(Heroicon::OutlinedCheck)
                 ->label(fn (Get $get): string => 'Koristi „'.app(Destinations::class)->similar($get('destination')).'“')
                 ->visible(fn (Get $get): bool => app(Destinations::class)->similar($get('destination')) !== null)
@@ -64,6 +66,22 @@ class CatalogFields
                 ->alpineClickHandler(fn (Get $get, TextInput $component): string => '$wire.set('
                     .Js::from($component->getStatePath()).', '.Js::from(app(Destinations::class)->similar($get('destination'))).')')
                 ->action(fn (Get $get, Set $set) => $set('destination', app(Destinations::class)->similar($get('destination')))));
+    }
+
+    public static function country(bool $multiple = false): Select
+    {
+        $field = Select::make($multiple ? 'countries' : 'country_id')
+            ->label('Država')
+            ->multiple($multiple)
+            ->relationship($multiple ? 'countries' : 'country', 'name', fn (Builder $query) => $query->orderBy('search_name')->orderBy('code'))
+            ->searchable()
+            ->getSearchResultsUsing(fn (string $search): array => Country::query()->matchingName($search)
+                ->orderBy('search_name')->orderBy('code')->limit(50)->pluck('name', 'id')->all());
+
+        return $multiple
+            ? $field->helperText('Možete odabrati više država.')->rules(['array', 'list'])
+                ->nestedRecursiveRules(['integer', 'distinct', Rule::exists('countries', 'id')])
+            : $field->rules(['integer', Rule::exists('countries', 'id')]);
     }
 
     public static function labels(string $relationship, string $kind): Select

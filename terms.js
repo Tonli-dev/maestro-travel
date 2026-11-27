@@ -51,7 +51,16 @@ function multiDateDetail(t,dates) {
     document.getElementById('term-booking-start').textContent=fmt(next.date);
     document.getElementById('term-booking-end').textContent=fmt(next.end);
     updateWhatsApp(next);
-    document.getElementById('term-source-note').innerHTML=next.illustrative?'Odabrani termin i cijena su ogledni; zajednički program preuzet je iz izvorne ponude.':`Odabran je izvorni arhivski termin. <a href="${escapeHTML(next.source)}" target="_blank" rel="noopener">Pogledajte izvornu ponudu</a>.`;
+    const sourceNote=document.getElementById('term-source-note');
+    sourceNote.textContent=next.illustrative?'Odabrani termin i cijena su ogledni; zajednički program preuzet je iz izvorne ponude.':'Odabran je izvorni arhivski termin.';
+    if(!next.illustrative && typeof next.source==='string' && next.source.startsWith('https://maestro.ba/')){
+      const link=document.createElement('a');
+      link.href=next.source;
+      link.target='_blank';
+      link.rel='noopener';
+      link.textContent='Pogledajte izvornu ponudu';
+      sourceNote.append(' ',link,'.');
+    }
     if(announce){
       history.replaceState(null,'','#putovanje/'+next.id);
       window.scrollTo({...pagePosition,behavior:'instant'});

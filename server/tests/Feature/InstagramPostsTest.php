@@ -48,6 +48,15 @@ class InstagramPostsTest extends TestCase
             ->assertSee('Instagram objave')->assertSee('Dodaj objavu');
     }
 
+    public function test_stale_editor_cannot_delete_a_concurrently_added_post(): void
+    {
+        $this->actingAs(User::factory()->active()->create());
+        $editor = Livewire::test(InstagramPosts::class);
+        $post = InstagramPost::factory()->create();
+        $editor->call('save')->assertHasErrors(['data.posts']);
+        $this->assertModelExists($post);
+    }
+
     public function test_posts_can_be_added_reordered_and_removed_in_one_save(): void
     {
         Storage::fake('public');

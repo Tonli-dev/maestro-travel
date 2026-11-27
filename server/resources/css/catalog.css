@@ -1,4 +1,13 @@
-/* Only production capabilities beyond the approved demo belong here. */
+/* Catalog components: listing, filters, hero, contact and shared detail styles. */
+.share-offer{margin:18px 0 0;font-size:14px}
+.share-offer .share-offer-button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 14px;list-style:none;cursor:pointer}
+.share-offer-button::-webkit-details-marker{display:none}
+.share-offer-button .icon{width:18px;height:18px}
+.share-offer [hidden]{display:none}
+.share-offer-content{display:grid;gap:6px;margin-top:12px}
+.share-offer-content input{width:100%;min-width:0;padding:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:16px}
+.share-offer-status{margin:0;line-height:1.5}
+.share-offer-status:not(:empty){margin-top:8px}
 ::selection{background:var(--yellow);color:var(--ink)}
 html{scrollbar-color:var(--navy) var(--paper)}
 input,textarea{caret-color:var(--navy)}
@@ -16,9 +25,9 @@ input::placeholder{color:var(--muted);opacity:1}
 .filter-options{flex-wrap:wrap}
 .filter[aria-current=true]{background:var(--navy);border-color:var(--navy);color:#fff}
 a.filter{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.js .catalog-search-submit{display:none}
+.js .catalog-search-actions{display:none}
 .filters[aria-busy=true] .search{opacity:.7}
-.card-image-placeholder{display:grid;place-items:center;background:#e4e9eb;min-height:260px;color:var(--navy);font-family:var(--serif);font-size:32px}
+
 .card-image>.card-image-placeholder{height:100%;min-height:0}
 .trip-overview-photo>.card-image-placeholder{position:absolute;inset:0}
 .destination-card>.card-image-placeholder{position:absolute;inset:0;min-height:0;font-size:22px}
@@ -42,11 +51,6 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 .catalog-contact p{font-size:14px;margin:12px 0}
 .catalog-contact .direct-call{display:block}
 .selected-term-phone{gap:4px}
-.viber-contact summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-size:14px;min-height:44px;padding:10px 0;border-bottom:1px solid var(--line)}
-.viber-contact[open] summary .icon{transform:rotate(90deg)}
-.contact-message{display:grid;gap:8px;font-size:14px;margin-top:12px}
-.contact-message textarea{width:100%;min-height:170px;resize:vertical;padding:12px;background:var(--paper);border:1px solid var(--line);color:var(--ink)}
-.copy-status{font-size:14px;min-height:24px;margin-top:8px}
 .hotel-detail .term-options{grid-template-columns:1fr}
 .hotel-detail .detail-head{align-items:flex-start}
 .hotel-detail .detail-from{display:block;width:340px}
@@ -80,9 +84,7 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 .filter-options{gap:8px}
 .filters .search input{min-width:0;font-size:16px}
 .detail-head p,.detail-content p,.included li,.booking dd,.contact-data a,.contact-data p,.card-copy>p,.trip-facts,.destination-description{overflow-wrap:anywhere}
-.wa-action{white-space:normal;text-align:center}
 .catalog-contact .direct-call{justify-content:center;flex-wrap:wrap;column-gap:4px;text-align:center}
-.contact-message textarea{font-size:16px}
 .contact-data .big-phone{white-space:nowrap}
 .term-choice{height:auto;min-height:60px}
 .term-picker-heading>span{flex-shrink:0}
@@ -161,7 +163,7 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
  .card-meta,.trip-facts{font-size:14px}
  .card-copy h3{font-size:clamp(29px,7.5vw,36px)}
  .card-bottom{flex-wrap:wrap;gap:12px}
- .card-bottom>a{font-size:14px;gap:10px}
+ .card-bottom>.card-action{font-size:14px;gap:10px}
  .card-bottom .catalog-prices{flex:1 1 130px}
  .price strong{white-space:normal}
  .about-photo img{height:auto;aspect-ratio:4/3}
@@ -254,20 +256,23 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
     border: 1px solid var(--navy);
     overflow-wrap: anywhere;
 }
-.catalog-search-form { display: grid; gap: 16px; }
-.catalog-search-form .btn { justify-self: start; }
-.catalog-fields { display: flex; flex-wrap: wrap; gap: 14px 18px; }
+.catalog-search-form { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-start; }
+.catalog-search-actions { flex: 0 0 100%; }
+.catalog-secondary-filters { display: contents; }
+.catalog-secondary-filters .catalog-shortcuts { flex: 0 0 100%; order: -1; }
+.catalog-filter-disclosure, .catalog-heading-compact { display: none; }
 .catalog-field {
     display: grid;
     gap: 6px;
     min-width: 0;
+    align-content: start;
     flex: 1 1 145px;
     color: var(--ink);
     font-size: 14px;
     font-weight: 600;
 }
-.catalog-field:first-child { flex: 2 1 240px; }
-.catalog-field select, .catalog-search-box {
+.catalog-search-field { flex: 2 1 240px; }
+.catalog-field select, .catalog-field > input, .catalog-search-box {
     width: 100%;
     min-width: 0;
     height: 46px;
@@ -281,10 +286,11 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
     font-weight: 400;
 }
 .catalog-search-box { display: flex; gap: 10px; align-items: center; }
+.catalog-field select:disabled { opacity: .65; }
 .catalog-search-box:focus-within { outline: 2px solid var(--navy); }
 .catalog-search-box input { min-width: 0; width: 100%; height: 100%; background: transparent; border: 0; font: inherit; }
 .catalog-search-box .icon { flex: none; width: 18px; }
-.catalog-amenities { margin: 0; padding: 0; border: 0; min-width: 0; }
+.catalog-amenities { flex: 0 0 100%; margin: 0; padding: 0; border: 0; min-width: 0; }
 .catalog-amenities legend { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
 .catalog-amenities label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
 .catalog-amenities input { width: 18px; height: 18px; flex: none; accent-color: var(--navy); }
@@ -303,12 +309,82 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 .catalog-chip .icon { width: 15px; height: 15px; flex: none; }
 .catalog-clear, .catalog-pages a { text-decoration: underline; text-underline-offset: 3px; padding: 8px 0; }
 .catalog-pages { justify-content: center; margin-top: 32px; gap: 20px; }
+.catalog-result-count { margin: 18px 0 0; color: var(--muted); font-size: 15px; font-weight: 600; }
+.catalog-recovery { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.catalog-recovery .btn { max-width: 100%; white-space: normal; }
+.catalog-map-link { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.catalog-map-link .icon { width: 15px; height: 15px; flex-shrink: 0; }
 .offer-labels { margin-top: 12px; font-size: 14px; }
 .offer-labels ul { list-style: none; margin: 0; padding: 0; }
 .offer-labels li { padding: 4px 10px; border: 1px solid var(--line); border-radius: 16px; overflow-wrap: anywhere; }
-@media (max-width: 600px) {
-    .catalog-tools { gap: 16px; }
-    .catalog-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .catalog-field:first-child, .catalog-field:last-child:nth-child(even) { grid-column: 1 / -1; }
-    .catalog-chip, .catalog-clear { min-height: 44px; }
+#catalog-results { scroll-margin-top: 16px; }
+#catalog-results:focus { outline: none; }
+.trip-card { position: relative; min-width: 0; }
+.card-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.trip-card:has(.card-link:focus-visible) { outline: 3px solid var(--navy); outline-offset: 3px; }
+.trip-card:has(.card-link:focus-visible) .card-link:focus-visible { outline: none; }
+.card-action { display: inline-flex; align-items: center; gap: 8px; color: var(--navy); font-size: 14px; font-weight: 600; }
+.card-action .icon { flex: none; }
+.trip-card:hover .card-action, .trip-card:focus-within .card-action { text-decoration: underline; text-underline-offset: 3px; }
+.trip-card-date { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.trip-card-upcoming, .trip-lowest-price { padding: 2px 8px; border-radius: 4px; background: var(--yellow); color: var(--navy); font-size: 12px; font-weight: 600; }
+.hotel-card .card-copy { gap: 10px; }
+.hotel-card .card-copy h3 { min-height: 0; margin: 0; }
+.hotel-card-facts, .hotel-card-stay { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.hotel-card-stay { display: grid; }
+
+@media (min-width: 721px) {
+    #catalog-results .cards { grid-auto-rows: 1fr; }
+
+    /* Reserve the same price lines even when the amount or unit is absent. */
+    .card-bottom .price {
+        --card-amount-size: 34px;
+        display: grid;
+        grid-template-rows: 1.5em minmax(calc(var(--card-amount-size) * 1.25), auto) 1.65em var(--card-availability-row, 0px);
+        font-size: 12px;
+    }
+    .card-bottom .price > strong { grid-row: 2; align-self: center; font-size: var(--card-amount-size); }
+    .card-bottom .price > .amount-on-request { font-size: 25px; }
+    .card-bottom .price-person { grid-row: 3; }
+    #catalog-results .cards:has(.card-bottom .availability-note) { --card-availability-row: minmax(2em, auto); }
+    .card-bottom .availability-note { grid-row: 4; }
 }
+
+@media (max-width: 720px) {
+    .offers { padding-top: 24px; }
+    .offers .section-top { margin-bottom: 12px; }
+    .offers .section-top h2 { font-size: clamp(29px, 8vw, 36px); }
+    .catalog-heading-wide { display: none; }
+    .catalog-heading-compact, .catalog-filter-disclosure { display: block; }
+    .catalog-tools { gap: 10px; padding-bottom: 12px; }
+    .catalog-search-form { display: grid; gap: 8px; }
+    .catalog-filter-disclosure summary { min-height: 44px; align-content: center; color: var(--navy); font-size: 15px; font-weight: 600; cursor: pointer; }
+    .catalog-filter-disclosure:not([open]) + .catalog-secondary-filters { display: none; }
+    .catalog-secondary-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .catalog-secondary-filters .catalog-shortcuts, .catalog-secondary-filters .catalog-amenities { grid-column: 1 / -1; }
+    .catalog-chip, .catalog-clear { min-height: 44px; }
+    .catalog-result-count { margin-top: 12px; }
+    .offers .cards { padding-top: 12px; }
+    .offers .card-image { aspect-ratio: 1.6; }
+}
+/* Branded image placeholder: "MAESTRO travel" on navy, scaled to the box it fills (cards, hero, detail photos, galleries). */
+.card-image-placeholder{display:grid;place-items:center;container-type:size;min-height:0;background:radial-gradient(120% 90% at 20% 0%,#2b4c86 0%,var(--navy) 55%,#16294f 100%);color:#fff;font-family:var(--sans);overflow:hidden}
+.placeholder-mark{display:flex;flex-direction:column;align-items:flex-end;line-height:.9;font-size:clamp(14px,13cqmin,64px);letter-spacing:.02em}
+.placeholder-mark>span:first-child{font-weight:700;color:#fff}
+.placeholder-mark>span:last-child{font-size:.82em;font-weight:400;color:var(--yellow);margin-top:.08em;letter-spacing:.03em}
+.card-image>.card-image-placeholder{position:absolute;inset:0;height:100%}
+/* Hero without a photo: the mark sits top-right, above the side cards, so it is never covered by them. */
+.destination-background.card-image-placeholder{place-items:start end;padding:26px 4% 0}
+.destination-background.card-image-placeholder .placeholder-mark{font-size:clamp(34px,7.5cqmin,64px);opacity:.28}
+/* Side thumbnail without a photo: the mark sits at the top, clear of the card's title and price at the bottom. */
+.destination-card>.card-image-placeholder{place-items:start center;padding-top:18%}
+/* Hero: every slide sits in the same grid cell; inactive slides stay invisible but keep their space, so switching never changes the height. */
+[data-catalog-hero].is-swipeable{touch-action:pan-y pinch-zoom}
+.destination-panels{display:grid;align-self:stretch}
+.destination-panels>.destination-copy{grid-area:1/1;display:flex;flex-direction:column}
+.destination-panels>.destination-copy[hidden]{visibility:hidden}
+.destination-actions{margin-top:auto}
+.destination-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-bottom:.06em}
+.destination-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.destination-facts span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.destination-card-price strong{font-weight:600}.destination-card-price strong span{font-size:inherit}

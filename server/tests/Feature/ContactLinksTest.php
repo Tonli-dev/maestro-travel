@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Support\ContactLinks;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ContactLinksTest extends TestCase
@@ -35,5 +36,24 @@ class ContactLinksTest extends TestCase
 
         $this->assertNull($links->whatsapp('Ponuda'));
         $this->assertNull($links->viberNumber());
+    }
+
+    #[TestWith(['https://vb.me/abc123', 'https://vb.me/abc123'])]
+    #[TestWith(['  https://vb.me/abc123  ', 'https://vb.me/abc123'])]
+    #[TestWith(['https://invite.viber.com/?g=abc', 'https://invite.viber.com/?g=abc'])]
+    #[TestWith(['https://viber.me/387600000000?draft=Upit', 'https://viber.me/387600000000?draft=Upit'])]
+    #[TestWith(['https://viber.me.example.test/abc', null])]
+    #[TestWith(['http://vb.me/abc123', null])]
+    #[TestWith(['https://vb.me.example.test/abc', null])]
+    #[TestWith(['https://example.test/vb.me', null])]
+    #[TestWith(['javascript:alert(1)', null])]
+    #[TestWith(['vb.me/abc123', null])]
+    #[TestWith(['', null])]
+    #[TestWith([null, null])]
+    public function test_viber_chat_link_accepts_only_https_viber_links(?string $configured, ?string $expected): void
+    {
+        config(['contact.viber_chat_url' => $configured]);
+
+        $this->assertSame($expected, (new ContactLinks)->viberChatUrl());
     }
 }

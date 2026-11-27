@@ -2,7 +2,17 @@
 
 namespace App\Providers;
 
+use App\Models\Departure;
+use App\Models\Hotel;
+use App\Models\HotelPackage;
+use App\Models\HotelRate;
+use App\Models\Trip;
+use App\Models\TripProgram;
 use App\Support\Destinations;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -20,6 +30,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        Event::listen(Failed::class, static function (Failed $event): void {
+            Log::warning('Employee login failed', ['user_id' => $event->user?->getAuthIdentifier(), 'ip' => request()->ip()]);
+        });
+
+        foreach ([Trip::class, Hotel::class, Departure::class, TripProgram::class, HotelPackage::class, HotelRate::class] as $model) {
+            foreach (['created', 'updated', 'deleted'] as $action) {
+                Event::listen("eloquent.{$action}: {$model}", static function (Model $record) use ($action): void {
+                    if (($employee = auth()->id()) === null) {
+                        return;
+                    }
+                    $context = ['employee_id' => $employee, 'action' => $action, 'type' => class_basename($record), 'id' => $record->getKey(), 'status' => $record->getAttributes()['status'] ?? null];
+                    $record->getConnection()->afterCommit(static fn () => Log::info('Catalog change', $context));
+                });
+            }
+        }
     }
 }

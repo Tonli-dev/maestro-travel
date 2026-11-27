@@ -24,7 +24,7 @@ class TripResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Putovanja';
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGlobeAlt;
 
     protected static ?string $recordTitleAttribute = 'title';
 

@@ -24,9 +24,12 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 
 /**
  * One list of the posts shown in the homepage "S našeg Instagrama" section: add, remove, reorder,
@@ -48,6 +51,9 @@ class InstagramPosts extends Page
 
     /** @var array<string, mixed>|null */
     public ?array $data = [];
+
+    #[Locked]
+    public string $revision;
 
     public function mount(): void
     {
@@ -135,10 +141,25 @@ class InstagramPosts extends Page
 
     public function save(): void
     {
-        $posts = array_values($this->form->getState()['posts'] ?? []);
-        $imagesBefore = InstagramPost::query()->whereNotNull('image')->pluck('image')->all();
+        $lock = Cache::lock('maestro:instagram-posts:save', 60);
+        if (! $lock->get()) {
+            throw ValidationException::withMessages(['data.posts' => 'Spremanje je u tijeku. Pokušajte ponovno.']);
+        }
+        try {
+            $this->saveCurrentList();
+        } finally {
+            $lock->release();
+        }
+    }
 
-        DB::transaction(function () use ($posts): void {
+    private function saveCurrentList(): void
+    {
+        $imagesBefore = DB::transaction(function (): array {
+            $current = InstagramPost::query()->ordered()->lockForUpdate()->get();
+            if ($this->revision !== hash('sha256', $current->toJson())) {
+                throw ValidationException::withMessages(['data.posts' => 'Popis je u međuvremenu promijenjen. Osvježite stranicu prije ponovnog spremanja.']);
+            }
+            $posts = array_values($this->form->getState()['posts'] ?? []);
             $kept = [];
             foreach ($posts as $position => $data) {
                 $post = filled($data['id'] ?? null) ? InstagramPost::find($data['id']) : null;
@@ -151,6 +172,8 @@ class InstagramPosts extends Page
                 $kept[] = $post->id;
             }
             InstagramPost::query()->whereNotIn('id', $kept)->delete();
+
+            return $current->pluck('image')->filter()->all();
         });
 
         $imagesAfter = InstagramPost::query()->whereNotNull('image')->pluck('image')->all();
@@ -178,7 +201,9 @@ class InstagramPosts extends Page
 
     private function fillFromDatabase(): void
     {
-        $this->form->fill(['posts' => InstagramPost::query()->ordered()->get()->map(fn (InstagramPost $post): array => [
+        $posts = InstagramPost::query()->ordered()->get();
+        $this->revision = hash('sha256', $posts->toJson());
+        $this->form->fill(['posts' => $posts->map(fn (InstagramPost $post): array => [
             'id' => $post->id, 'url' => $post->url, 'image' => $post->image,
             'title' => $post->title, 'description' => $post->description,
             'posted_on' => $post->posted_on?->toDateString(),

@@ -21,10 +21,9 @@ class CatalogDemoSeeder extends Seeder
             'destination' => 'Ogledna destinacija', 'status' => 'draft',
         ]);
         $summer = Label::resolveName('category', 'Ljetovanje 2027', true);
-        $coast = Label::resolveName('region', 'Jadran');
         Label::resolveName('category', 'Advent 2026', true);
         if ($trip->wasRecentlyCreated) {
-            $trip->labels()->attach([$summer->id, $coast->id]);
+            $trip->labels()->attach($summer);
         }
         foreach (['2027-06-01', '2027-07-01'] as $date) {
             if (! $trip->departures()->whereDate('starts_at', $date)->exists()) {
@@ -42,7 +41,7 @@ class CatalogDemoSeeder extends Seeder
         if ($hotel->wasRecentlyCreated) {
             $amenities = collect(['Bazen', 'Besplatan parking', 'Privatna plaža'])
                 ->map(fn (string $name): int => Label::resolveName('amenity', $name)->id);
-            $hotel->labels()->attach([$summer->id, $coast->id, ...$amenities]);
+            $hotel->labels()->attach([$summer->id, ...$amenities]);
         }
         foreach (['Ogledni paket s doručkom', 'Ogledni paket s polupansionom'] as $name) {
             $package = $hotel->packages()->firstOrCreate(['name' => $name], ['nights' => 3, 'price_basis' => 'person_package']);

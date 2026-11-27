@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\EmployeeLogin;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -27,7 +28,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(EmployeeLogin::class)
             ->brandName('Maestro Travel')
             ->brandLogo(asset('images/maestro-logo.png'))
             ->brandLogoHeight('2.5rem')

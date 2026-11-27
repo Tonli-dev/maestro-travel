@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Filament\EmployeeLogin as Login;
 use App\Models\User;
-use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Livewire\Livewire;
@@ -32,6 +32,18 @@ class AdminAccessTest extends TestCase
         $user = User::factory()->create();
 
         $this->actingAs($user)->get($url)->assertForbidden();
+    }
+
+    public function test_admin_login_disallows_framing(): void
+    {
+        $this->get('/admin/login')->assertOk()->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    }
+
+    public function test_excessive_filter_input_redirects_to_the_catalog(): void
+    {
+        $query = http_build_query(['type' => 'hotel', 'amenities' => range(1, 25)]);
+        $this->from('https://example.org')->get('/?'.$query)->assertRedirect(route('home'))->assertSessionHasErrors('amenities');
     }
 
     public function test_active_employee_can_log_in(): void

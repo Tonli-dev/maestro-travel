@@ -18,9 +18,13 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\Rule;
 
 class LabelResource extends Resource
 {
+    private const EDITABLE_KINDS = ['category', 'amenity'];
+
     protected static ?string $model = Label::class;
 
     protected static ?string $modelLabel = 'oznaka';
@@ -34,8 +38,9 @@ class LabelResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('kind')->label('Skupina')->options(Label::GROUPS)->default('category')
-                ->required()->live()->disabledOn('edit'),
+            Select::make('kind')->label('Skupina')
+                ->options(array_intersect_key(Label::GROUPS, array_flip(self::EDITABLE_KINDS)))->default('category')
+                ->required()->rules([Rule::in(self::EDITABLE_KINDS)])->live()->disabledOn('edit'),
             TextInput::make('name')->label('Naziv')->required()->maxLength(120)
                 ->rules([fn (?Label $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
                     if ($record && Label::where('kind', $record->kind)->whereKeyNot($record->id)
@@ -45,6 +50,11 @@ class LabelResource extends Resource
                 }]),
             Toggle::make('featured')->label('Izdvojena kategorija')->visible(fn (Get $get): bool => $get('kind') === 'category'),
         ]);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->whereIn('kind', self::EDITABLE_KINDS);
     }
 
     public static function table(Table $table): Table
