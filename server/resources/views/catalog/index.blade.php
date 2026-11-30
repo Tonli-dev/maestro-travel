@@ -1,4 +1,25 @@
 @extends('catalog.layout')
+@php
+    $pageSuffix = $seo['page'] > 1 ? ' — stranica '.$seo['page'] : '';
+    $shareImage = collect($seo['hotels'] ? [] : $featured)->concat($offers->getCollection())->map(fn (array $offer): ?string => $offer['images'][0] ?? null)->filter()->first();
+    $structuredData = app(\App\Support\StructuredData::class);
+@endphp
+@if($seo['hotels'])
+@section('title', 'Hoteli i smještaj'.$pageSuffix.' — Maestro Travel')
+@section('description', 'Hotelske ponude agencije Maestro Travel iz Orašja: smještaj, paketi i cijene po terminima.')
+@elseif($seo['page'] > 1)
+@section('title', 'Putovanja'.$pageSuffix.' — Maestro Travel')
+@endif
+@section('canonical', $seo['canonical'])
+@unless($seo['indexable'])
+@section('robots', 'noindex, follow')
+@endunless
+@if($shareImage)
+@section('share_image', $shareImage)
+@endif
+@push('structured-data')
+<script type="application/ld+json">{!! $structuredData->toScript($structuredData->travelAgency($shareImage)) !!}</script>
+@endpush
 @section('content')
 @if($featured->isNotEmpty())
 <section class="destination-hero" aria-label="Izdvojena putovanja" aria-roledescription="karusel" data-catalog-hero>
@@ -56,7 +77,7 @@
         <span class="catalog-heading-compact">{{ $filters['type'] === 'hotel' ? 'Hotelske ponude' : 'Ponude putovanja' }}</span>
     </h2></div>
     @include('catalog.filters')
-    @if($errors->any())<p class="notice" role="alert">Provjerite filtre i pokušajte ponovno.</p>@endif
+    @if($invalidFilters)<p class="notice" role="alert">Provjerite filtre i pokušajte ponovno.</p>@endif
     <div id="catalog-results" role="region" aria-label="Rezultati pretrage" tabindex="-1">
         @if($filterErrors->isEmpty())
         @php
@@ -118,15 +139,35 @@
     <div class="instagram-heading"><div><h2 id="instagram-title">S našeg <em>Instagrama.</em></h2><p>Odabrane objave, nove ideje za putovanja.</p></div><a class="instagram-profile" href="https://www.instagram.com/maestro.travel.orasje/" target="_blank" rel="noopener noreferrer">@include('catalog.icon', ['name' => 'instagram'])<span>@maestro.travel.orasje</span>@include('catalog.icon', ['name' => 'diagonal'])</a></div>
     <div class="instagram-posts" id="instagram-posts" aria-label="Odabrane Instagram objave">
     @foreach($instagramPosts as $post)
-    @php($label = $post->title ?: 'Objava s Instagrama')
-    @if(! $post->imageUrl() && $post->publicEmbedUrl())
-    <article class="instagram-post instagram-post-embed"><iframe class="instagram-embed" src="{{ $post->publicEmbedUrl() }}" title="{{ $label }} — objava na Instagramu" loading="lazy" height="640" referrerpolicy="strict-origin-when-cross-origin" data-instagram-embed></iframe><a class="instagram-post-link" href="{{ $post->url }}" target="_blank" rel="noopener noreferrer">Pogledaj objavu na Instagramu @include('catalog.icon', ['name' => 'diagonal'])</a></article>
-    @continue
-    @endif
-    <article class="instagram-post"><a class="instagram-media{{ $post->imageUrl() ? '' : ' is-unavailable' }}" href="{{ $post->url }}" target="_blank" rel="noopener noreferrer">@if($post->imageUrl())<img src="{{ $post->imageUrl() }}" alt="{{ $label }} — Instagram objava Maestro Travel" loading="lazy" width="1254" height="1254">@endif<span class="instagram-media-fallback" @if($post->imageUrl()) hidden @endif>@if($post->imageUrl())Fotografija trenutačno nije dostupna.<br>Otvorite objavu na Instagramu.@else Pogledajte objavu na Instagramu.@endif</span><span class="instagram-media-link">@include('catalog.icon', ['name' => 'instagram'])</span></a><div class="instagram-post-copy">@if($post->posted_on)<time datetime="{{ $post->posted_on->toDateString() }}">{{ $post->posted_on->format('d.m.Y.') }}</time>@endif<h3><a href="{{ $post->url }}" target="_blank" rel="noopener noreferrer">{{ $label }}</a></h3>@if($post->description)<p>{{ $post->description }}</p>@endif<a class="instagram-post-link" href="{{ $post->url }}" target="_blank" rel="noopener noreferrer">Pogledaj objavu @include('catalog.icon', ['name' => 'diagonal'])</a></div></article>
+    @php
+        $label = $post->title ?: 'Objava s Instagrama';
+        $imageUrl = $post->imageUrl();
+    @endphp
+    <article class="instagram-post">
+        <div @class(['instagram-media', 'is-unavailable' => ! $imageUrl])>
+            @if($imageUrl)
+                <img src="{{ $imageUrl }}" alt="{{ $label }}" loading="lazy" width="1254" height="1254">
+            @endif
+            <span class="instagram-media-fallback" aria-hidden="true" @if($imageUrl) hidden @endif>
+                @include('catalog.icon', ['name' => 'instagram'])
+            </span>
+        </div>
+        <div class="instagram-post-copy">
+            @if($post->posted_on)
+                <time datetime="{{ $post->posted_on->toDateString() }}">{{ $post->posted_on->format('d.m.Y.') }}</time>
+            @endif
+            <h3>{{ $label }}</h3>
+            @if($post->description)
+                <p>{{ $post->description }}</p>
+            @endif
+            <a class="instagram-post-link" href="{{ $post->url }}" target="_blank" rel="noopener noreferrer" aria-label="Pogledaj objavu na Instagramu: {{ $label }}">
+                Pogledaj objavu na Instagramu @include('catalog.icon', ['name' => 'diagonal'])
+            </a>
+        </div>
+    </article>
     @endforeach
     </div>
-    <div class="instagram-navigation"><span id="instagram-counter" role="status" aria-live="polite">Objava 1 od {{ $instagramPosts->count() }}</span><div><button type="button" id="instagram-prev" aria-label="Prethodna Instagram objava" disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button><button type="button" id="instagram-next" aria-label="Sljedeća Instagram objava" @disabled($instagramPosts->count() < 2)><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div></div>
+    <div class="instagram-navigation" hidden><span id="instagram-counter" role="status" aria-live="polite">Objava 1 od {{ $instagramPosts->count() }}</span><div><button type="button" id="instagram-prev" aria-label="Prethodna Instagram objava" disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg></button><button type="button" id="instagram-next" aria-label="Sljedeća Instagram objava" @disabled($instagramPosts->count() < 2)><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div></div>
 </section>
 @endif
 @endsection

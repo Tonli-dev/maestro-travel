@@ -1,6 +1,10 @@
 @extends('catalog.layout')
 @section('title', $offer['title'].' — Maestro Travel')
 @section('description', \Illuminate\Support\Str::limit($offer['record']->description ?: $offer['title'], 160))
+@section('canonical', route('hotels.show', $offer['record']->slug))
+@if(! empty($offer['images']))
+@section('share_image', $offer['images'][0])
+@endif
 @section('content')
 @php
     $record = $offer['record'];

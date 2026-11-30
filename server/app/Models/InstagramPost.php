@@ -9,11 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * A post shown in the homepage Instagram section. By default the public page shows Instagram's official
- * embed (photo, profile, caption). An employee can instead upload an own photo with title and text,
- * which renders as a card in the site's own design and loads nothing from Instagram.
- */
+/** A local homepage card linking to an Instagram post or reel. */
 #[Fillable(['url', 'image', 'title', 'description', 'posted_on', 'sort'])]
 class InstagramPost extends Model
 {
@@ -71,16 +67,14 @@ class InstagramPost extends Model
         return $normalized === null ? null : $normalized.'embed/';
     }
 
-    /** Instagram's official embed with photo, profile and caption, for posts without an own photo. */
-    public function publicEmbedUrl(): ?string
-    {
-        $normalized = self::normalizeUrl($this->url);
-
-        return $normalized === null ? null : $normalized.'embed/captioned/';
-    }
-
     public function imageUrl(): ?string
     {
-        return filled($this->image) ? Storage::disk('public')->url($this->image) : null;
+        if (blank($this->image)) {
+            return null;
+        }
+
+        $disk = Storage::disk('public');
+
+        return $disk->exists($this->image) ? $disk->url($this->image) : null;
     }
 }

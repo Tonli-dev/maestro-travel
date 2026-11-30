@@ -22,7 +22,7 @@
         </details>
         <div class="catalog-secondary-filters" id="catalog-secondary-filters">
             @if($shortcuts->isNotEmpty())
-                <nav class="catalog-shortcuts" aria-label="Izdvojene kategorije">
+                <nav class="catalog-shortcuts" aria-label="Brzi filtri kategorija">
                     @foreach($shortcuts as $label)
                         @php($active = ($filters['category'] ?? '') === $label->slug)
                         <a class="filter" id="shortcut-{{ $label->id }}" data-catalog-filter data-category="{{ $label->slug }}"

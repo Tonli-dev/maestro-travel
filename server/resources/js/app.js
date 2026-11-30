@@ -162,6 +162,13 @@ async function navigateCatalog(url, { detail = false, replace = false, focusTerm
         if (disclosure && current.querySelector('[data-filter-disclosure]')?.open) disclosure.open = true;
         current.querySelector('.offer-gallery-dialog[open]')?.close();
         current.replaceWith(replacement);
+        if (!detail) {
+            if (!reducedMotion()) replacement.querySelector('#catalog-results')?.classList.add('catalog-results-updated');
+            const incomingNavigation = page.querySelector('.category-navigation');
+            const navigation = document.querySelector('.category-navigation');
+            if (navigation && incomingNavigation) navigation.innerHTML = incomingNavigation.innerHTML;
+            else if (navigation) navigation.remove();
+        }
         // The dock carries the selected offer's WhatsApp and Viber text; take the new page's version.
         const incomingDock = page.querySelector('[data-contact-dock]');
         const dock = document.querySelector('[data-contact-dock]');
@@ -169,7 +176,7 @@ async function navigateCatalog(url, { detail = false, replace = false, focusTerm
         const incomingWhatsapp = incomingDock?.querySelector('#whatsapp-floating');
         if (incomingWhatsapp) document.querySelectorAll('.contact-whatsapp').forEach((link) => { link.href = incomingWhatsapp.href; });
         document.title = page.title;
-        history[replace ? 'replaceState' : 'pushState']({ catalogNavigation: true }, '', url);
+        history[replace ? 'replaceState' : 'pushState']({ catalogNavigation: true }, '', response.redirected ? response.url : url);
         renderedPage = pageKey();
         enhanceSurface(replacement);
         const list = replacement.querySelector('.hotel-available-options, [data-departure-list]');
@@ -287,21 +294,6 @@ document.addEventListener('change', (event) => {
     if (event.target.matches('[data-hotel-auto-submit]')) event.target.form.requestSubmit();
 });
 
-// Instagram's embed reports its content height; size the matching iframe so photo and caption fit.
-window.addEventListener('message', (event) => {
-    if (!/^https:\/\/(www\.)?instagram\.com$/.test(event.origin)) return;
-    let data = event.data;
-    if (typeof data === 'string') {
-        try { data = JSON.parse(data); } catch { return; }
-    }
-    const height = Number(data?.details?.height);
-    if (data?.type !== 'MEASURE' || !Number.isFinite(height) || height < 100 || height > 3000) return;
-    document.querySelectorAll('[data-instagram-embed]').forEach((frame) => {
-        // Long captions scroll inside the embed instead of stretching the whole row.
-        if (frame.contentWindow === event.source) frame.style.height = `${Math.min(Math.ceil(height), 820)}px`;
-    });
-});
-
 const posts = document.getElementById('instagram-posts');
 if (posts) {
     const items = [...posts.children];
@@ -333,6 +325,7 @@ if (posts) {
     }, { passive: true });
     posts.addEventListener('pointerdown', () => { pending = null; }, { passive: true });
     window.addEventListener('resize', () => { pending = null; update(0); posts.scrollLeft = 0; });
+    previous.closest('.instagram-navigation').hidden = false;
     posts.querySelectorAll('img').forEach((image) => {
         const fallback = () => {
             image.hidden = true;

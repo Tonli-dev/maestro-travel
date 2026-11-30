@@ -9,6 +9,7 @@ use App\Models\Trip;
 use App\Support\CatalogListing;
 use App\Support\CatalogPresentation;
 use App\Support\HotelDetailPresentation;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -33,7 +34,7 @@ class CatalogController extends Controller
                 throw new ValidationException($validator);
             }
 
-            return redirect()->route('home')->withErrors($validator);
+            return redirect()->route('home', ['filter_error' => 1]);
         }
         $filters = $validator->validated();
         $filters = array_filter($filters, fn ($value) => filled($value));
@@ -69,7 +70,11 @@ class CatalogController extends Controller
             }
         }
 
-        return view('catalog.index', $listing->results($filters) + [
+        $results = $listing->results($filters);
+
+        return view('catalog.index', $results + [
+            'seo' => $this->listingSeo($request, $filters['type'], $results['offers']),
+            'invalidFilters' => $request->query('filter_error') === '1',
             'filterErrors' => $filterErrors,
             'budgetInput' => is_string($request->input('max_price')) ? str_replace('.', ',', $request->input('max_price')) : '',
         ]);
@@ -91,6 +96,25 @@ class CatalogController extends Controller
         return view('catalog.hotel', $hotels->detail($hotel, $request) + [
             'catalogContext' => $this->returnContext($request, 'hotel'),
         ]);
+    }
+
+    /**
+     * Unfiltered trip and hotel lists (and their pages) are indexable; search and filter results are not.
+     *
+     * @return array{canonical: string, indexable: bool, hotels: bool, page: int}
+     */
+    private function listingSeo(Request $request, string $type, LengthAwarePaginator $offers): array
+    {
+        $page = $offers->currentPage();
+        $hotels = $type === 'hotel';
+        $onlyListingParameters = collect($request->query())->except(['type', 'page'])->isEmpty();
+
+        return [
+            'canonical' => route('home', array_filter(['type' => $hotels ? 'hotel' : null, 'page' => $page > 1 ? $page : null])),
+            'indexable' => $onlyListingParameters && ! ($page > 1 && $offers->isEmpty()),
+            'hotels' => $hotels,
+            'page' => $page,
+        ];
     }
 
     /** @return array<string, mixed> */

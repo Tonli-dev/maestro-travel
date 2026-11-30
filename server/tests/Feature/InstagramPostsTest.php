@@ -167,25 +167,34 @@ class InstagramPostsTest extends TestCase
             ->assertSee('Upišite poveznicu na objavu i pregled će se prikazati ovdje.');
     }
 
-    public function test_post_without_own_photo_shows_the_official_instagram_embed(): void
+    #[TestWith([null])]
+    #[TestWith(['instagram/missing.webp'])]
+    public function test_post_without_an_available_photo_shows_a_link_card(?string $image): void
     {
+        Storage::fake('public');
         DB::table('instagram_posts')->delete();
-        InstagramPost::factory()->create(['url' => 'https://www.instagram.com/p/Original1/', 'title' => '<b>Naslov</b>', 'image' => null]);
+        InstagramPost::factory()->create([
+            'url' => 'https://www.instagram.com/p/Original1/', 'title' => '<b>Naslov</b>',
+            'description' => 'Opis uz poveznicu', 'image' => $image,
+        ]);
 
         $this->get('/')->assertOk()->assertSee('Objava 1 od 1')
-            ->assertSee('<iframe class="instagram-embed" src="https://www.instagram.com/p/Original1/embed/captioned/"', false)
-            ->assertSee('loading="lazy"', false)->assertSee('data-instagram-embed', false)
-            ->assertSee('&lt;b&gt;Naslov&lt;/b&gt; — objava na Instagramu', false)->assertDontSee('<b>Naslov</b>', false)
+            ->assertSee('class="instagram-media is-unavailable"', false)
+            ->assertSee('href="https://www.instagram.com/p/Original1/" target="_blank" rel="noopener noreferrer"', false)
+            ->assertSee('&lt;b&gt;Naslov&lt;/b&gt;', false)->assertSeeText('Opis uz poveznicu')
+            ->assertDontSee('<b>Naslov</b>', false)->assertDontSee('<iframe', false)
+            ->assertDontSee('src="https://www.instagram.com/', false)->assertDontSee('/storage/instagram/missing.webp', false)
             ->assertSee('id="instagram-next" aria-label="Sljedeća Instagram objava" disabled', false);
     }
 
     public function test_post_with_own_photo_keeps_the_site_card_and_loads_nothing_from_instagram(): void
     {
+        Storage::fake('public')->put('instagram/vlastita.webp', 'image content');
         DB::table('instagram_posts')->delete();
         InstagramPost::factory()->create(['title' => 'Vlastita', 'description' => '<script>x</script>', 'image' => 'instagram/vlastita.webp']);
 
         $this->get('/')->assertOk()->assertSee('/storage/instagram/vlastita.webp', false)->assertSeeText('Vlastita')
-            ->assertDontSee('<script>x</script>', false)->assertDontSee('instagram-embed', false)->assertDontSee('/embed/', false);
+            ->assertDontSee('<script>x</script>', false)->assertDontSee('<iframe', false)->assertDontSee('/embed/', false);
     }
 
     public function test_section_is_hidden_without_posts(): void
@@ -206,7 +215,7 @@ class InstagramPostsTest extends TestCase
 
         Livewire::test(InstagramPosts::class)
             ->assertSee('allow-popups allow-popups-to-escape-sandbox', false)
-            ->assertSeeText('Objava 1 · BezSlike1 · originalna objava s Instagrama')
+            ->assertSeeText('Objava 1 · BezSlike1 · poveznica na Instagram')
             ->assertSeeText('Objava 2 · S fotografijom · vlastita fotografija')
             ->assertSeeText('Vlastita kartica (neobavezno)')->assertSee('maestro-panels', false);
     }

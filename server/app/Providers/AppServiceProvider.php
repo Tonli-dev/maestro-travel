@@ -8,11 +8,13 @@ use App\Models\HotelPackage;
 use App\Models\HotelRate;
 use App\Models\Trip;
 use App\Models\TripProgram;
+use App\Support\CatalogListing;
 use App\Support\Destinations;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,6 +32,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        View::composer('catalog.category-navigation', function ($view): void {
+            $view->with('navigationCategories', app(CatalogListing::class)->navigationCategories());
+        });
+
         Event::listen(Failed::class, static function (Failed $event): void {
             Log::warning('Employee login failed', ['user_id' => $event->user?->getAuthIdentifier(), 'ip' => request()->ip()]);
         });

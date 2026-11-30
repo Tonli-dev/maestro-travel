@@ -68,6 +68,10 @@ class PublicPolishTest extends TestCase
                 ->assertSee('<a href="#kontakt">Kontakt</a>', false)->assertSee('id="kontakt"', false)
                 ->assertSee(route('home', ['type' => 'hotel']).'#ponude">Hoteli</a>', false)
                 ->assertSee('contact-whatsapp', false)
+                ->assertSee('href="https://www.facebook.com/profile.php?id=61587651556455"', false)
+                ->assertSee('href="https://www.instagram.com/maestro.travel.orasje/"', false)
+                ->assertSee('aria-label="Facebook Maestro Travel"', false)
+                ->assertSee('aria-label="Instagram Maestro Travel"', false)
                 ->assertSee('https://www.google.com/maps/dir/?api=1&amp;destination='.rawurlencode('Maestro Travel Orašje, 3, Ulica br 44, Orašje 76270'), false)
                 ->assertDontSee('Prijava zaposlenika')->assertDontSee('/admin/login', false);
         }

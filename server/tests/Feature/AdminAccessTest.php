@@ -37,13 +37,19 @@ class AdminAccessTest extends TestCase
     public function test_admin_login_disallows_framing(): void
     {
         $this->get('/admin/login')->assertOk()->assertHeader('X-Frame-Options', 'DENY')
-            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'");
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'none'")
+            ->assertCookie(config('session.cookie'))->assertCookie('XSRF-TOKEN', encrypted: false);
     }
 
     public function test_excessive_filter_input_redirects_to_the_catalog(): void
     {
         $query = http_build_query(['type' => 'hotel', 'amenities' => range(1, 25)]);
-        $this->from('https://example.org')->get('/?'.$query)->assertRedirect(route('home'))->assertSessionHasErrors('amenities');
+        $this->from('https://example.org')->get('/?'.$query)
+            ->assertRedirect(route('home', ['filter_error' => 1]))->assertHeaderMissing('Set-Cookie');
+        $this->get(route('home', ['filter_error' => 1]))
+            ->assertOk()->assertSeeText('Provjerite filtre i pokušajte ponovno.')->assertHeaderMissing('Set-Cookie');
+        $this->getJson('/?'.$query)->assertUnprocessable()->assertJsonValidationErrors('amenities')
+            ->assertHeaderMissing('Set-Cookie');
     }
 
     public function test_active_employee_can_log_in(): void

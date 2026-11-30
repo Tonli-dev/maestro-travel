@@ -79,7 +79,7 @@ class InstagramPosts extends Page
                                 }])
                                 ->dehydrateStateUsing(fn (?string $state): ?string => InstagramPost::normalizeUrl($state) ?? $state),
                             Section::make('Vlastita kartica (neobavezno)')
-                                ->description('Bez vlastite fotografije naslovnica prikazuje originalnu objavu s Instagrama: fotografiju, profil i opis. Učitajte fotografiju samo ako želite karticu u dizajnu stranice.')
+                                ->description('Na naslovnici se prikazuje kartica s poveznicom na Instagram. Fotografiju, naslov, opis i datum možete dodati po želji.')
                                 ->icon(Heroicon::OutlinedPhoto)
                                 ->schema([
                                     FileUpload::make('image')->label('Vlastita fotografija')
@@ -94,7 +94,7 @@ class InstagramPosts extends Page
                                             && InstagramPost::query()->whereKey($get('id'))->where('image', $file)->exists())
                                         ->helperText('JPG, PNG ili WebP, do 4 MB.'),
                                     TextInput::make('title')->label('Naslov kartice')->maxLength(120)
-                                        ->helperText('Kratko, npr. „Opatija i Festival čokolade“. Koristi se samo uz vlastitu fotografiju.'),
+                                        ->helperText('Kratko, npr. „Opatija i Festival čokolade“.'),
                                     Textarea::make('description')->label('Kratki opis')->rows(2)->maxLength(300),
                                     DatePicker::make('posted_on')->label('Datum objave'),
                                 ])->collapsible()->collapsed()->compact(),
@@ -196,7 +196,7 @@ class InstagramPosts extends Page
             : (InstagramPost::shortcode(is_string($state['url'] ?? null) ? $state['url'] : null) ?? 'nova objava');
         $hasPhoto = is_array($state['image'] ?? null) ? array_filter($state['image']) !== [] : filled($state['image'] ?? null);
 
-        return 'Objava '.(($index ?? 0) + 1).' · '.$name.' · '.($hasPhoto ? 'vlastita fotografija' : 'originalna objava s Instagrama');
+        return 'Objava '.(($index ?? 0) + 1).' · '.$name.' · '.($hasPhoto ? 'vlastita fotografija' : 'poveznica na Instagram');
     }
 
     private function fillFromDatabase(): void

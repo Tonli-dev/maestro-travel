@@ -108,6 +108,24 @@ class CatalogListing
         return $trips->map(fn (Trip $trip) => $this->catalog->offer($trip, matched: true));
     }
 
+    /** Featured navigation categories with eligible public offers, preferring trips. */
+    public function navigationCategories(): Collection
+    {
+        $trips = $this->current(false)->select('id');
+        $hotels = $this->current(true)->select('id');
+
+        return Label::query()->where('kind', 'category')->where('featured', true)
+            ->where(function (Builder $query) use ($trips, $hotels): void {
+                $query->whereHas('trips', fn (Builder $offer) => $offer->whereIn($offer->qualifyColumn('id'), $trips))
+                    ->orWhereHas('hotels', fn (Builder $offer) => $offer->whereIn($offer->qualifyColumn('id'), $hotels));
+            })
+            ->withExists([
+                'trips as has_current_trips' => fn (Builder $offer) => $offer->whereIn($offer->qualifyColumn('id'), $trips),
+                'hotels as has_current_hotels' => fn (Builder $offer) => $offer->whereIn($offer->qualifyColumn('id'), $hotels),
+            ])
+            ->orderBy('name')->get();
+    }
+
     private function current(bool $hotel): Builder
     {
         $query = $hotel ? Hotel::query() : Trip::query();

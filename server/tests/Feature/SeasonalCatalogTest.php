@@ -13,13 +13,11 @@ use App\Models\HotelPackage;
 use App\Models\Label;
 use App\Models\Trip;
 use App\Models\User;
-use Database\Seeders\SeasonalShowcaseSeeder;
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -37,13 +35,17 @@ class SeasonalCatalogTest extends TestCase
 
     public function test_category_country_and_all_selected_hotel_amenities_are_shareable(): void
     {
-        Storage::fake('public');
-        $this->seed(SeasonalShowcaseSeeder::class);
-        $this->seed(SeasonalShowcaseSeeder::class);
-        $summer = Label::where('slug', 'ljetovanje-2027')->sole();
+        $summer = Label::resolveName('category', 'Ljetovanje 2027');
         $croatia = Country::where('code', 'HR')->sole();
-        $pool = Label::where('slug', 'bazen')->sole();
-        $hotel = Hotel::sole();
+        $pool = Label::resolveName('amenity', 'Bazen');
+        $parking = Label::resolveName('amenity', 'Besplatan parking');
+        $beach = Label::resolveName('amenity', 'Privatna plaža');
+        $hotel = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')
+            ->create(['status' => 'published', 'country_id' => $croatia->id]);
+        $hotel->labels()->attach([$summer->id, $pool->id, $parking->id, $beach->id]);
+        $coastalTrip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+        $coastalTrip->labels()->attach($summer);
+        $coastalTrip->countries()->attach($croatia);
         $partial = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')
             ->create(['status' => 'published', 'country_id' => $croatia->id]);
         $partial->labels()->attach([$summer->id, $pool->id]);
@@ -85,10 +87,73 @@ class SeasonalCatalogTest extends TestCase
         $published = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
         $published->labels()->attach($advent);
         $this->get('/')->assertSee('data-category="advent-2026"', false);
-        $this->get('/?type=hotel')->assertDontSee('Advent 2026');
+        $this->get('/?type=hotel')->assertDontSee('data-category="advent-2026"', false)->assertSee('Advent 2026');
         $this->get('/?region=unknown')->assertSee('data-category="advent-2026"', false);
         $advent->update(['featured' => false]);
         $this->get('/')->assertSee('Advent 2026')->assertDontSee('data-category="advent-2026"', false);
+    }
+
+    public function test_featured_navigation_uses_current_offers_and_has_no_category_limit(): void
+    {
+        $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+        $hotel = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')->create(['status' => 'published']);
+        $labels = Label::factory()->count(4)->create(['featured' => true]);
+        $trip->labels()->attach($labels->pluck('id'));
+        $hotelOnly = Label::factory()->create(['name' => 'Samo hoteli', 'featured' => true]);
+        $hotel->labels()->attach($hotelOnly);
+        $hidden = Label::factory()->create(['name' => 'Bez ponuda', 'featured' => true]);
+        $response = $this->get('/')->assertOk()->assertDontSee($hidden->name);
+        foreach ($labels as $label) {
+            $response->assertSee(e(route('home', ['type' => 'trip', 'category' => $label->slug])).'#ponude', false);
+        }
+        $response->assertSee(e(route('home', ['type' => 'hotel', 'category' => $hotelOnly->slug])).'#ponude', false)
+            ->assertSeeText('Izdvojeno');
+        $this->assertSame(1, substr_count($response->getContent(), 'class="category-navigation"'));
+        $this->get(route('trips.show', $trip->slug))->assertSee($hotelOnly->name);
+        $filtered = $this->get(route('home', ['type' => 'hotel', 'category' => $hotelOnly->slug]))
+            ->assertViewHas('offers', fn ($offers) => $offers->total() === 1);
+        $this->assertMatchesRegularExpression('/aria-current="true"\s*>Samo hoteli<\/a>/', $filtered->getContent());
+    }
+
+    public function test_featured_navigation_preserves_compatible_filters_and_offer_type(): void
+    {
+        $both = Label::factory()->create(['name' => 'Skijanje', 'featured' => true]);
+        $tripOnly = Label::factory()->create(['name' => 'Izleti', 'featured' => true]);
+        $hotelOnly = Label::factory()->create(['name' => 'Smještaj', 'featured' => true]);
+        $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+        $trip->labels()->attach([$both->id, $tripOnly->id]);
+        $hotel = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')->create(['status' => 'published']);
+        $hotel->labels()->attach([$both->id, $hotelOnly->id]);
+        $amenity = Label::factory()->create(['kind' => 'amenity', 'name' => 'Bazen']);
+        $hotel->labels()->attach($amenity);
+        $filters = ['type' => 'hotel', 'category' => $both->slug, 'q' => 'Alpe', 'country' => 'BA', 'month' => '2027-01', 'max_price' => '100', 'amenities' => [$amenity->slug], 'page' => 2];
+        $response = $this->get(route('home', $filters))->assertOk()->assertSee('aria-label="Brzi filtri kategorija"', false);
+        $dom = new \DOMDocument;
+        @$dom->loadHTML($response->getContent());
+        $xpath = new \DOMXPath($dom);
+        $links = [];
+        foreach ($xpath->query('//nav[contains(concat(" ", normalize-space(@class), " "), " category-navigation ")]//a') as $link) {
+            parse_str(parse_url($link->getAttribute('href'), PHP_URL_QUERY), $query);
+            $links[$link->textContent] = $query;
+        }
+        $expected = $filters;
+        unset($expected['page']);
+        $this->assertEquals($expected, $links['Skijanje']);
+        $expected['category'] = $hotelOnly->slug;
+        $this->assertEquals($expected, $links['Smještaj']);
+        $this->assertEquals(['type' => 'trip', 'category' => $tripOnly->slug, 'q' => 'Alpe', 'country' => 'BA', 'month' => '2027-01'], $links['Izleti']);
+
+        $tripFilters = ['type' => 'trip', 'category' => $both->slug, 'transport' => 'bus', 'max_price' => '150', 'month' => '2027-01'];
+        $tripPage = $this->get(route('home', $tripFilters))->assertOk();
+        $dom = new \DOMDocument;
+        @$dom->loadHTML($tripPage->getContent());
+        $xpath = new \DOMXPath($dom);
+        foreach ($xpath->query('//nav[contains(concat(" ", normalize-space(@class), " "), " category-navigation ")]//a') as $link) {
+            parse_str(parse_url($link->getAttribute('href'), PHP_URL_QUERY), $query);
+            $links[$link->textContent] = $query;
+        }
+        $this->assertEquals($tripFilters, $links['Skijanje']);
+        $this->assertEquals(['type' => 'hotel', 'category' => $hotelOnly->slug, 'month' => '2027-01'], $links['Smještaj']);
     }
 
     public function test_admin_can_create_reuse_rename_and_remove_labels_without_crossing_groups(): void
@@ -176,7 +241,8 @@ class SeasonalCatalogTest extends TestCase
 
             return $offers->count() === 12 && $offers->total() === 14;
         });
-        $this->assertStringNotContainsString('hotel', implode(' ', array_column(DB::getQueryLog(), 'query')));
+        $listingQueries = collect(DB::getQueryLog())->pluck('query')->reject(fn ($sql) => str_contains($sql, 'has_current_trips'));
+        $this->assertStringNotContainsString('hotel', $listingQueries->implode(' '));
         DB::disableQueryLog();
         $this->get('/?country=BA&q=orasje&page=2')->assertViewHas('offers', fn ($offers) => $offers->count() === 2);
     }

@@ -32,6 +32,7 @@
         <env name="WHATSAPP_NUMBER" value="" force="true"/>
         <env name="VIBER_NUMBER" value="" force="true"/>
         <env name="VIBER_CHAT_URL" value="" force="true"/>
+        <env name="SEO_INDEXABLE" value="false" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

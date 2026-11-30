@@ -33,6 +33,22 @@ class PublicCatalogTest extends TestCase
             ->assertDontSee('maestro-travel-demo')->assertDontSee('id="inquiry"', false);
     }
 
+    public function test_public_catalog_and_privacy_notice_work_without_setting_cookies(): void
+    {
+        $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+        $hotel = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')->create(['status' => 'published']);
+
+        foreach (['/', '/?type=hotel', route('trips.show', $trip), route('hotels.show', $hotel)] as $url) {
+            $this->get($url)->assertOk()->assertHeaderMissing('Set-Cookie')
+                ->assertSee('href="'.route('privacy').'"', false);
+        }
+
+        $this->get(route('privacy'))->assertOk()->assertHeaderMissing('Set-Cookie')
+            ->assertSeeText('Privatnost')->assertSeeText('Maestro Travel d.o.o.')
+            ->assertSee('mailto:info@maestro.ba', false)
+            ->assertSee('aria-current="page"', false);
+    }
+
     #[TestWith(['draft', 'trip'])]
     #[TestWith(['archived', 'trip'])]
     #[TestWith(['deleted', 'trip'])]
