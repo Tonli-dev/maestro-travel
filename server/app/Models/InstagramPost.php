@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
-/** A local homepage card linking to an Instagram post or reel. */
+/** A post or reel selected for the homepage Instagram section. */
 #[Fillable(['url', 'image', 'title', 'description', 'posted_on', 'sort'])]
 class InstagramPost extends Model
 {
@@ -65,6 +65,13 @@ class InstagramPost extends Model
         $normalized = self::normalizeUrl($url);
 
         return $normalized === null ? null : $normalized.'embed/';
+    }
+
+    public function publicEmbedUrl(): ?string
+    {
+        $embed = self::embedUrl($this->url);
+
+        return $embed === null ? null : $embed.'captioned/';
     }
 
     public function imageUrl(): ?string

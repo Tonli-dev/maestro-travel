@@ -1,7 +1,7 @@
 @extends('catalog.layout')
 
 @section('title', 'Privatnost — Maestro Travel')
-@section('description', 'Kako Maestro Travel obrađuje osobne podatke pri posjetu katalogu i odgovaranju na upite.')
+@section('description', 'Kako Maestro Travel obrađuje osobne podatke, koristi kolačiće i prikazuje Instagram objave.')
 @section('canonical', route('privacy'))
 
 @section('content')
@@ -10,8 +10,13 @@
     <p>Voditelj obrade je Maestro Travel d.o.o., Treća ulica 44, 76270 Orašje, Bosna i Hercegovina. Za pitanja o privatnosti pišite na <a href="mailto:info@maestro.ba">info@maestro.ba</a>.</p>
 
     <h2>Posjet katalogu</h2>
-    <p>Javni katalog možete pregledavati bez računa. Katalog ne postavlja kolačiće i ne koristi alate za analitiku ni oglašavanje. Pri pristupu stranici poslužitelj može evidentirati IP adresu, vrijeme pristupa, zatraženu adresu i podatke o pregledniku. Te podatke koristimo za sigurnost stranice, otkrivanje zlouporabe i otklanjanje tehničkih poteškoća na temelju legitimnog interesa.</p>
-    <p>Prijava zaposlenika koristi tehničke kolačiće za održavanje sesije i zaštitu zahtjeva.</p>
+    <p>Javni katalog možete pregledavati bez računa. Pri pristupu stranici poslužitelj može evidentirati IP adresu, vrijeme pristupa, zatraženu adresu i podatke o pregledniku. Te podatke koristimo za sigurnost stranice, otkrivanje zlouporabe i otklanjanje tehničkih poteškoća na temelju legitimnog interesa.</p>
+
+    <h2 id="postavke-kolacica">Kolačići i Instagram</h2>
+    <p>Javni katalog ne postavlja vlastite kolačiće i ne koristi vlastite alate za analitiku ni oglašavanje. Prijava zaposlenika koristi nužne kolačiće za održavanje sesije i zaštitu zahtjeva.</p>
+    <p>Kad dopustite prikaz ugrađenih objava na naslovnici, preglednik se povezuje s Instagramom (Meta). Meta može primiti vašu IP adresu i podatke o pregledniku i uređaju te čitati ili postavljati kolačiće i slične tehnologije, ovisno o postavkama preglednika. Meta može obrađivati podatke izvan BiH. Više o tome piše u <a href="https://privacycenter.instagram.com/policy/" rel="noreferrer">Metinim pravilima privatnosti</a> i <a href="https://privacycenter.instagram.com/policies/cookies/" rel="noreferrer">pravilima o kolačićima</a>.</p>
+    <p id="instagram-consent-description">Vaš izbor spremamo u lokalnu pohranu ovog preglednika i vrijedi 180 dana. Za povlačenje privole odaberite „Ne dopusti prikaz“. Time se zaustavlja daljnje učitavanje ugrađenih objava. Kolačićima koje je Meta već postavila možete upravljati u pregledniku. Katalog i izravne poveznice na objave dostupni su bez privole.</p>
+    @include('catalog.instagram-consent')
 
     <h2>Upiti i vanjske usluge</h2>
     <p>Ako nam se javite e-poštom, telefonom, WhatsAppom ili Viberom, obrađujemo kontaktne podatke i sadržaj upita. Na opće upite odgovaramo na temelju legitimnog interesa za komunikaciju s korisnicima. Na vaš zahtjev te podatke koristimo za korake prije sklapanja ugovora. Kad je obrada potrebna radi zakonske obveze, temelj je ta obveza.</p>

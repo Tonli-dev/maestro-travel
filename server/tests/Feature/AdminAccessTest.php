@@ -41,6 +41,16 @@ class AdminAccessTest extends TestCase
             ->assertCookie(config('session.cookie'))->assertCookie('XSRF-TOKEN', encrypted: false);
     }
 
+    public function test_admin_login_password_toggle_does_not_need_a_lazy_asset(): void
+    {
+        $this->get('/admin/login')->assertOk()
+            ->assertSeeHtml('type="password"')
+            ->assertSeeHtml('aria-label="Prikaži lozinku"')
+            ->assertSeeHtml('aria-label="Sakrij lozinku"')
+            ->assertSeeHtml('setPasswordRevealed(revealed)')
+            ->assertDontSee('text-input/password-reveal.js');
+    }
+
     public function test_excessive_filter_input_redirects_to_the_catalog(): void
     {
         $query = http_build_query(['type' => 'hotel', 'amenities' => range(1, 25)]);

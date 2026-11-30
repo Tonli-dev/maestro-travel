@@ -1,4 +1,5 @@
 import { enhanceOfferGalleries } from './offer-gallery.js';
+import { enhanceInstagramConsent } from './instagram-consent.js';
 
 const pageKey = () => window.location.pathname + window.location.search;
 let renderedPage = pageKey();
@@ -293,6 +294,8 @@ window.addEventListener('popstate', () => {
 document.addEventListener('change', (event) => {
     if (event.target.matches('[data-hotel-auto-submit]')) event.target.form.requestSubmit();
 });
+
+enhanceInstagramConsent();
 
 const posts = document.getElementById('instagram-posts');
 if (posts) {

@@ -71,6 +71,7 @@ class InstagramPosts extends Page
                         Group::make([
                             TextInput::make('url')->label('Poveznica na objavu')->required()->maxLength(255)
                                 ->placeholder('https://www.instagram.com/p/…')->prefixIcon(Heroicon::OutlinedLink)
+                                ->helperText('Dovoljna je poveznica na javnu objavu ili reel s omogućenim ugrađivanjem. Posjetitelji je vide na naslovnici nakon privole.')
                                 ->live(onBlur: true)
                                 ->rules([fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
                                     if (InstagramPost::normalizeUrl(is_string($value) ? $value : null) === null) {
@@ -79,7 +80,7 @@ class InstagramPosts extends Page
                                 }])
                                 ->dehydrateStateUsing(fn (?string $state): ?string => InstagramPost::normalizeUrl($state) ?? $state),
                             Section::make('Vlastita kartica (neobavezno)')
-                                ->description('Na naslovnici se prikazuje kartica s poveznicom na Instagram. Fotografiju, naslov, opis i datum možete dodati po želji.')
+                                ->description('Dodajte vlastitu fotografiju za karticu koja se uvijek prikazuje na naslovnici. Naslov, opis i datum možete dodati uz bilo koju objavu.')
                                 ->icon(Heroicon::OutlinedPhoto)
                                 ->schema([
                                     FileUpload::make('image')->label('Vlastita fotografija')

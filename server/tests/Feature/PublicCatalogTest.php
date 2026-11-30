@@ -40,11 +40,14 @@ class PublicCatalogTest extends TestCase
 
         foreach (['/', '/?type=hotel', route('trips.show', $trip), route('hotels.show', $hotel)] as $url) {
             $this->get($url)->assertOk()->assertHeaderMissing('Set-Cookie')
-                ->assertSee('href="'.route('privacy').'"', false);
+                ->assertSee('href="'.route('privacy').'"', false)
+                ->assertSee('href="'.route('privacy').'#postavke-kolacica"', false);
         }
 
         $this->get(route('privacy'))->assertOk()->assertHeaderMissing('Set-Cookie')
             ->assertSeeText('Privatnost')->assertSeeText('Maestro Travel d.o.o.')
+            ->assertSeeText('Kolačići i Instagram')->assertSeeText('180 dana')
+            ->assertSee('data-instagram-choice="deny"', false)->assertDontSee('<iframe', false)
             ->assertSee('mailto:info@maestro.ba', false)
             ->assertSee('aria-current="page"', false);
     }

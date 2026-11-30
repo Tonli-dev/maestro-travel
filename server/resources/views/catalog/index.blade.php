@@ -135,13 +135,25 @@
     <div class="about-copy"><h2>Putovanje je osobno.<br><em>Takav je i naš pristup.</em></h2><p>Volite istraživati svaki kutak grada ili radije polako uživate uz kavu? Recite nam kakvo putovanje zamišljate, a mi ćemo vam pomoći pronaći ono pravo.</p><div class="about-location"><span>Maestro Travel · Orašje</span><p>Posjetite nas u Trećoj ulici 44.<br>Zajedno ćemo proći kroz mogućnosti.</p></div><a class="text-link" href="#kontakt">Upoznajmo se @include('catalog.icon', ['name' => 'right'])</a></div>
 </section>
 @if($instagramPosts->isNotEmpty())
+@php
+    $instagramCards = $instagramPosts->map(function ($post) {
+        $imageUrl = $post->imageUrl();
+
+        return ['post' => $post, 'imageUrl' => $imageUrl, 'embedUrl' => $imageUrl ? null : $post->publicEmbedUrl()];
+    });
+@endphp
 <section class="container instagram-section" id="instagram" aria-labelledby="instagram-title">
-    <div class="instagram-heading"><div><h2 id="instagram-title">S našeg <em>Instagrama.</em></h2><p>Odabrane objave, nove ideje za putovanja.</p></div><a class="instagram-profile" href="https://www.instagram.com/maestro.travel.orasje/" target="_blank" rel="noopener noreferrer">@include('catalog.icon', ['name' => 'instagram'])<span>@maestro.travel.orasje</span>@include('catalog.icon', ['name' => 'diagonal'])</a></div>
+    <div class="instagram-heading"><div><h2 id="instagram-title" tabindex="-1">S našeg <em>Instagrama.</em></h2><p>Odabrane objave, nove ideje za putovanja.</p></div><a class="instagram-profile" href="https://www.instagram.com/maestro.travel.orasje/" target="_blank" rel="noopener noreferrer">@include('catalog.icon', ['name' => 'instagram'])<span>@maestro.travel.orasje</span>@include('catalog.icon', ['name' => 'diagonal'])</a></div>
+    @if($instagramCards->contains(fn ($card) => $card['embedUrl'] !== null))
+        <div class="instagram-consent-notice" data-instagram-consent-notice hidden>
+            <p id="instagram-consent-description">Za prikaz objava preglednik se povezuje s Instagramom (Meta). Meta može primiti vašu IP adresu i podatke o pregledniku te koristiti kolačiće. <a href="{{ route('privacy') }}#postavke-kolacica">Više o kolačićima i promjeni izbora</a>.</p>
+            @include('catalog.instagram-consent')
+        </div>
+    @endif
     <div class="instagram-posts" id="instagram-posts" aria-label="Odabrane Instagram objave">
-    @foreach($instagramPosts as $post)
+    @foreach($instagramCards as ['post' => $post, 'imageUrl' => $imageUrl, 'embedUrl' => $embedUrl])
     @php
         $label = $post->title ?: 'Objava s Instagrama';
-        $imageUrl = $post->imageUrl();
     @endphp
     <article class="instagram-post">
         <div @class(['instagram-media', 'is-unavailable' => ! $imageUrl])>
@@ -152,6 +164,13 @@
                 @include('catalog.icon', ['name' => 'instagram'])
             </span>
         </div>
+        @if($embedUrl)
+            <template data-instagram-embed>
+                <iframe class="instagram-embed" data-src="{{ $embedUrl }}" title="{{ $label }} — pregled na Instagramu"
+                    height="640" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen"
+                    sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+            </template>
+        @endif
         <div class="instagram-post-copy">
             @if($post->posted_on)
                 <time datetime="{{ $post->posted_on->toDateString() }}">{{ $post->posted_on->format('d.m.Y.') }}</time>

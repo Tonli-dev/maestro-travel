@@ -94,7 +94,10 @@
         <a class="footer-brand" href="{{ route('home') }}">MAESTRO <span>travel</span></a>
         <p>Iz Orašja. Prema novim uspomenama.</p>
         <p>© {{ now('Europe/Sarajevo')->year }} Maestro Travel</p>
-        <a class="footer-privacy" href="{{ route('privacy') }}" @if($privacyPage) aria-current="page" @endif>Privatnost</a>
+        <div class="footer-privacy-links">
+            <a href="{{ route('privacy') }}" @if($privacyPage) aria-current="page" @endif>Privatnost</a>
+            <a href="{{ route('privacy') }}#postavke-kolacica">Postavke kolačića</a>
+        </div>
     </div>
 </footer>
 @unless($privacyPage)

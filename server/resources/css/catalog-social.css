@@ -9,6 +9,17 @@
 @media(prefers-reduced-motion:reduce){.instagram-posts{scroll-behavior:auto}}
 .instagram-media.is-unavailable{background:var(--navy)}.instagram-media.is-unavailable .instagram-media-fallback{color:#fff}
 .instagram-media-fallback>.icon{width:42px;height:42px}
+.instagram-media[hidden]{display:none}
+.instagram-embed{display:block;width:100%;max-width:540px;height:640px;border:1px solid #bec8d5;border-radius:5px;background:#fff}
+.instagram-consent-notice{display:grid;gap:12px;margin-bottom:24px;padding:16px;border:1px solid #bec8d5;border-radius:5px}
+.instagram-consent-notice[hidden]{display:none}
+.instagram-consent-notice p{max-width:70ch;margin:0;color:var(--ink);font-size:14px}
+.instagram-consent-notice a{text-decoration:underline;text-underline-offset:.2em}
+.instagram-consent-controls{display:flex;flex-wrap:wrap;gap:8px}
+.instagram-consent-controls[hidden]{display:none}
+.instagram-consent-controls .btn{min-height:44px;padding:8px 14px;font-size:13px}
+.instagram-consent-controls .btn[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+@media(min-width:960px){.instagram-consent-notice{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:24px}}
 .contact-channels{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
 .btn.catalog-call-button,
 .btn.catalog-chat-button{
