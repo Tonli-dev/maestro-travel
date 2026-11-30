@@ -16,7 +16,7 @@
                         ? \Illuminate\Support\Arr::except($filters ?? [], ['type', 'category', 'page'])
                         : \Illuminate\Support\Arr::only($filters ?? [], ['q', 'country', 'month']);
                 @endphp
-                <a href="{{ route('home', ['type' => $targetType, 'category' => $category->slug] + $preserved) }}#ponude"
+                <a id="featured-category-{{ $category->id }}" @if(request()->routeIs('home')) data-catalog-filter @endif href="{{ route('home', ['type' => $targetType, 'category' => $category->slug] + $preserved) }}#ponude"
                    @if(($filters['category'] ?? null) === $category->slug) aria-current="true" @endif>{{ $category->name }}</a>
             @endforeach
         </div>

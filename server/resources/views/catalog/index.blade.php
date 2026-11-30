@@ -102,10 +102,17 @@
             <div class="empty">
                 @if($total > 0)
                     <h3>Na ovoj stranici nema ponuda.</h3>
-                    <a class="btn secondary" href="{{ $offers->url(1) }}">Prikaži prvu stranicu</a>
+                    <a class="btn secondary" data-catalog-filter href="{{ $offers->url(1) }}">Prikaži prvu stranicu</a>
                 @else
                     <h3>Trenutačno nema ponuda za ovaj odabir.</h3>
                     <p>@if(isset($filters['month'], $filters['max_price']))Promijenite mjesec ili uklonite ograničenje cijene.@elseif(isset($filters['month']))Pokušajte odabrati drugi mjesec.@elseif(isset($filters['max_price']))Uklonite ograničenje cijene ili unesite veći iznos.@else Pokušajte drugu destinaciju ili prikažite sve ponude.@endif</p>
+                    <p>Nema ponude za vas? Javite nam se i sigurno ćemo nešto pronaći!</p>
+                    <div class="catalog-empty-contacts" role="group" aria-label="Kontaktirajte nas">
+                        @include('catalog.contact-actions', [
+                            'whatsapp' => app(\App\Support\ContactLinks::class)->whatsapp('Pozdrav! Zanimaju me ponude agencije Maestro Travel. Možete li mi poslati više informacija?'),
+                            'viber' => app(\App\Support\ContactLinks::class)->viberNumber(),
+                        ])
+                    </div>
                     <div class="catalog-recovery">
                         @foreach(['max_price' => 'Ukloni ograničenje cijene', 'month' => 'Prikaži sve mjesece'] as $field => $label)
                             @if(isset($filters[$field]))
@@ -122,9 +129,9 @@
         </div>
         @if($offers->isNotEmpty() && $offers->hasPages())
             <nav class="catalog-pages" aria-label="Stranice ponuda">
-                @if($offers->previousPageUrl())<a href="{{ $offers->previousPageUrl() }}">Prethodna</a>@endif
+                @if($offers->previousPageUrl())<a data-catalog-filter href="{{ $offers->previousPageUrl() }}">Prethodna</a>@endif
                 <span>Stranica {{ $offers->currentPage() }} od {{ $offers->lastPage() }}</span>
-                @if($offers->nextPageUrl())<a href="{{ $offers->nextPageUrl() }}">Sljedeća</a>@endif
+                @if($offers->nextPageUrl())<a data-catalog-filter href="{{ $offers->nextPageUrl() }}">Sljedeća</a>@endif
             </nav>
         @endif
         @endif

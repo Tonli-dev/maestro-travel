@@ -79,7 +79,7 @@
             </div>
         </div>
         <div class="contact-data">
-            <div><small>PIŠITE NAM</small><a href="mailto:info@maestro.ba">info@maestro.ba</a></div>
+            <div><small>PIŠITE NAM</small><a href="mailto:rezervacija@maestro.ba">rezervacija@maestro.ba</a></div>
             <div>
                 <small>POSJETITE NAS</small>
                 <p>Treća ulica br. 44<br>76270 Orašje</p>

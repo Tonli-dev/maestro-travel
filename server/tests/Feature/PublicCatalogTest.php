@@ -33,6 +33,29 @@ class PublicCatalogTest extends TestCase
             ->assertDontSee('maestro-travel-demo')->assertDontSee('id="inquiry"', false);
     }
 
+    public function test_empty_results_offer_configured_contact_channels(): void
+    {
+        config(['contact.whatsapp_number' => '387600000000', 'contact.viber_number' => '387600000001', 'contact.viber_chat_url' => null]);
+
+        foreach (['trip', 'hotel'] as $type) {
+            $response = $this->get('/?type='.$type.'&q=nepoznata-destinacija')->assertOk()
+                ->assertSeeText('Nema ponude za vas? Javite nam se i sigurno ćemo nešto pronaći!');
+            $document = new DOMDocument;
+            @$document->loadHTML($response->getContent());
+            $xpath = new DOMXPath($document);
+            $this->assertCount(1, $xpath->query('//*[contains(@class, "catalog-empty-contacts")]//a[starts-with(@href, "https://wa.me/387600000000")]'));
+            $this->assertCount(1, $xpath->query('//*[contains(@class, "catalog-empty-contacts")]//a[starts-with(@href, "viber://chat?number=")]'));
+            $this->assertCount(1, $xpath->query('//*[contains(@class, "catalog-empty-contacts")]//a[@href="tel:+38762102006"]'));
+        }
+
+        config(['contact.whatsapp_number' => null, 'contact.viber_number' => null]);
+        $response = $this->get('/')->assertOk();
+        $document = new DOMDocument;
+        @$document->loadHTML($response->getContent());
+        $xpath = new DOMXPath($document);
+        $this->assertCount(1, $xpath->query('//*[contains(@class, "catalog-empty-contacts")]//a'));
+    }
+
     public function test_public_catalog_and_privacy_notice_work_without_setting_cookies(): void
     {
         $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
@@ -48,7 +71,7 @@ class PublicCatalogTest extends TestCase
             ->assertSeeText('Privatnost')->assertSeeText('Maestro Travel d.o.o.')
             ->assertSeeText('Kolačići i Instagram')->assertSeeText('180 dana')
             ->assertSee('data-instagram-choice="deny"', false)->assertDontSee('<iframe', false)
-            ->assertSee('mailto:info@maestro.ba', false)
+            ->assertSee('mailto:rezervacija@maestro.ba', false)
             ->assertSee('aria-current="page"', false);
     }
 

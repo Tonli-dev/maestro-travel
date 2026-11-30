@@ -109,7 +109,9 @@ class SeasonalCatalogTest extends TestCase
         $response->assertSee(e(route('home', ['type' => 'hotel', 'category' => $hotelOnly->slug])).'#ponude', false)
             ->assertSeeText('Izdvojeno');
         $this->assertSame(1, substr_count($response->getContent(), 'class="category-navigation"'));
-        $this->get(route('trips.show', $trip->slug))->assertSee($hotelOnly->name);
+        $this->assertMatchesRegularExpression('/id="featured-category-'.$hotelOnly->id.'"\s+data-catalog-filter/', $response->getContent());
+        $this->get(route('trips.show', $trip->slug))->assertSee($hotelOnly->name)
+            ->assertDontSee('id="featured-category-'.$hotelOnly->id.'" data-catalog-filter', false);
         $filtered = $this->get(route('home', ['type' => 'hotel', 'category' => $hotelOnly->slug]))
             ->assertViewHas('offers', fn ($offers) => $offers->total() === 1);
         $this->assertMatchesRegularExpression('/aria-current="true"\s*>Samo hoteli<\/a>/', $filtered->getContent());

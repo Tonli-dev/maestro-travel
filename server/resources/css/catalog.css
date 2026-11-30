@@ -317,6 +317,9 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 .catalog-pages { justify-content: center; margin-top: 32px; gap: 20px; }
 .catalog-result-count { margin: 18px 0 0; color: var(--muted); font-size: 15px; font-weight: 600; }
 .catalog-recovery { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.catalog-empty-contacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 0 0 24px; }
+.catalog-empty-contacts .btn { max-width: 100%; }
+@media(max-width: 720px) { .empty { padding: 28px 16px; } .catalog-empty-contacts { flex-direction: column; align-items: stretch; } .catalog-empty-contacts .btn { align-self: stretch; } }
 .catalog-recovery .btn { max-width: 100%; white-space: normal; }
 .catalog-map-link { display: inline-flex; min-height: 44px; align-items: center; gap: 6px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .catalog-map-link .icon { width: 15px; height: 15px; flex-shrink: 0; }

@@ -137,7 +137,7 @@ document.addEventListener('click', async (event) => {
 
 let request;
 let searchTimer;
-async function navigateCatalog(url, { detail = false, replace = false, focusTerm = null, filterControl = null } = {}) {
+async function navigateCatalog(url, { detail = false, replace = false, historyUpdate = true, focusTerm = null, filterControl = null } = {}) {
     request?.abort();
     const controller = new AbortController();
     request = controller;
@@ -159,6 +159,7 @@ async function navigateCatalog(url, { detail = false, replace = false, focusTerm
         const active = document.activeElement === initialFocus ? (filterControl ?? initialFocus) : document.activeElement;
         const restoreFilterFocus = !detail && current.contains(active);
         const restoreRecoveryFocus = restoreFilterFocus && active.closest('.catalog-recovery');
+        const navigationFocusId = !detail && active.closest('.category-navigation') ? active.id : null;
         const disclosure = replacement.querySelector('[data-filter-disclosure]');
         if (disclosure && current.querySelector('[data-filter-disclosure]')?.open) disclosure.open = true;
         current.querySelector('.offer-gallery-dialog[open]')?.close();
@@ -169,15 +170,16 @@ async function navigateCatalog(url, { detail = false, replace = false, focusTerm
             const navigation = document.querySelector('.category-navigation');
             if (navigation && incomingNavigation) navigation.innerHTML = incomingNavigation.innerHTML;
             else if (navigation) navigation.remove();
+            if (navigationFocusId) document.getElementById(navigationFocusId)?.focus({ preventScroll: true });
         }
         // The dock carries the selected offer's WhatsApp and Viber text; take the new page's version.
         const incomingDock = page.querySelector('[data-contact-dock]');
         const dock = document.querySelector('[data-contact-dock]');
-        if (dock && incomingDock) dock.replaceWith(incomingDock);
+        if (detail && dock && incomingDock) dock.replaceWith(incomingDock);
         const incomingWhatsapp = incomingDock?.querySelector('#whatsapp-floating');
         if (incomingWhatsapp) document.querySelectorAll('.contact-whatsapp').forEach((link) => { link.href = incomingWhatsapp.href; });
         document.title = page.title;
-        history[replace ? 'replaceState' : 'pushState']({ catalogNavigation: true }, '', response.redirected ? response.url : url);
+        if (historyUpdate) history[replace ? 'replaceState' : 'pushState']({ catalogNavigation: true }, '', response.redirected ? response.url : url);
         renderedPage = pageKey();
         enhanceSurface(replacement);
         const list = replacement.querySelector('.hotel-available-options, [data-departure-list]');
@@ -206,7 +208,6 @@ async function navigateCatalog(url, { detail = false, replace = false, focusTerm
         if (restoreRecoveryFocus) {
             const results = replacement.querySelector('#catalog-results');
             results.focus({ preventScroll: true });
-            results.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         }
         const count = replacement.querySelector('[data-catalog-result-count]');
         if (resultsStatus && count) resultsStatus.textContent = count.textContent.trim();
@@ -285,10 +286,12 @@ document.addEventListener('keydown', (event) => {
     buttons[index].focus({ preventScroll: true });
     buttons[index].form.requestSubmit(buttons[index]);
 });
-// Back/forward between catalog states reloads that state. A jump to a section on the same page
-// (e.g. the header "Kontakt" link to #kontakt) also fires popstate and must only scroll, not reload.
+// Fragment-only navigation should retain the browser's normal scrolling behavior.
 window.addEventListener('popstate', () => {
-    if (pageKey() !== renderedPage) window.location.reload();
+    if (pageKey() === renderedPage) return;
+    clearTimeout(searchTimer);
+    if (document.querySelector('#ponude')) navigateCatalog(window.location.href, { historyUpdate: false });
+    else window.location.reload();
 });
 
 document.addEventListener('change', (event) => {

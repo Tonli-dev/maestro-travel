@@ -24,7 +24,7 @@ return [
         'name' => 'Maestro Travel',
         'alternate_name' => 'Maestro Travel Orašje',
         'telephone' => '+38762102006',
-        'email' => 'info@maestro.ba',
+        'email' => 'rezervacija@maestro.ba',
         'street_address' => 'Treća ulica 44',
         'locality' => 'Orašje',
         'postal_code' => '76270',
