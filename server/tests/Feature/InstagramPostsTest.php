@@ -201,7 +201,7 @@ class InstagramPostsTest extends TestCase
             ->assertSee('href="https://www.instagram.com/p/Original1/" target="_blank" rel="noopener noreferrer"', false)
             ->assertSee('&lt;b&gt;Naslov&lt;/b&gt;', false)->assertSeeText('Opis uz poveznicu')
             ->assertSeeInOrder(['<template data-instagram-embed>', ' data-src="https://www.instagram.com/p/Original1/embed/captioned/"', '</template>'], false)
-            ->assertSee('scrolling="no" tabindex="-1"', false)->assertDontSee('data-instagram-interaction', false)
+            ->assertDontSee('scrolling="no"', false)->assertDontSee('data-instagram-interaction', false)
             ->assertDontSee('<b>Naslov</b>', false)->assertDontSee(' src="https://www.instagram.com/', false)
             ->assertDontSee('/storage/instagram/missing.webp', false)
             ->assertSee('id="instagram-next" aria-label="Sljedeća Instagram objava" disabled', false);

@@ -174,7 +174,7 @@
         @if($embedUrl)
             <template data-instagram-embed>
                 <iframe class="instagram-embed" data-src="{{ $embedUrl }}" title="{{ $label }} — pregled na Instagramu"
-                    height="640" scrolling="no" tabindex="-1" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen"
+                    height="640" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen"
                     sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
             </template>
         @endif

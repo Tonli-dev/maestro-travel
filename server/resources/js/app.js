@@ -149,6 +149,7 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
     const initialFocus = document.activeElement;
     const listScroll = current.querySelector('.hotel-available-options, [data-departure-list]')?.scrollTop || 0;
     current.setAttribute('aria-busy', 'true');
+    if (scrollToCatalog) current.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth' });
     try {
         const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'text/html' }, credentials: 'same-origin' });
         if (!response.ok) throw new Error('Ponuda nije dostupna.');
@@ -203,7 +204,6 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
         }
         if (scrollToCatalog) {
             replacement.focus({ preventScroll: true });
-            replacement.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth' });
         } else {
             window.scrollTo({ ...position, behavior: 'instant' });
         }
