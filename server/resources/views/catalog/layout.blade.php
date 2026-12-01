@@ -30,8 +30,9 @@
     @hasSection('canonical')
     <meta property="og:url" content="@yield('canonical')">
     @endif
-    <meta property="og:image" content="@yield('share_image', asset('images/maestro-logo.png'))">
+    <meta property="og:image" content="{{ asset('images/maestro-logo.png') }}">
     <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="{{ asset('images/maestro-logo.png') }}">
     @stack('structured-data')
     @endunless
     <link rel="icon" href="{{ asset('images/favicon.svg') }}" type="image/svg+xml">

@@ -12,6 +12,7 @@ use App\Support\HotelDetailPresentation;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +22,7 @@ class CatalogController extends Controller
 {
     private const MAX_AMENITIES = 24;
 
-    public function index(Request $request, CatalogListing $listing): View|RedirectResponse
+    public function index(Request $request, CatalogListing $listing): Response|RedirectResponse
     {
         $rules = $this->filterRules();
         $amenities = $request->query('amenities');
@@ -72,12 +73,12 @@ class CatalogController extends Controller
 
         $results = $listing->results($filters);
 
-        return view('catalog.index', $results + [
+        return response()->view('catalog.index', $results + [
             'seo' => $this->listingSeo($request, $filters['type'], $results['offers']),
             'invalidFilters' => $request->query('filter_error') === '1',
             'filterErrors' => $filterErrors,
             'budgetInput' => is_string($request->input('max_price')) ? str_replace('.', ',', $request->input('max_price')) : '',
-        ]);
+        ])->header('Cache-Control', 'public, no-cache, must-revalidate');
     }
 
     public function trip(Trip $trip, Request $request, CatalogPresentation $catalog): View

@@ -129,18 +129,18 @@ class SearchEngineTest extends TestCase
         }
     }
 
-    public function test_offer_pages_share_their_cover_photo_and_use_a_clean_canonical_address(): void
+    public function test_public_pages_share_the_agency_logo_and_use_a_clean_canonical_address(): void
     {
         config(['seo.indexable' => true]);
         $trip = Trip::factory()->hasDepartures(1)->create([
             'status' => 'published', 'title' => 'Rim & Vatikan', 'images' => ['trips/rim.jpg', 'trips/vatikan.jpg'],
         ]);
-        $hotel = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')->create(['status' => 'published', 'images' => []]);
+        $hotel = Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')->create(['status' => 'published', 'images' => ['hotels/hotel.jpg']]);
 
         $tripPage = $this->get(route('trips.show', $trip).'?from=search&page=2')->assertOk();
         $this->assertSame([route('trips.show', $trip)], $this->linkHrefs($tripPage, 'canonical'));
         $this->assertSame([route('trips.show', $trip)], $this->metaContents($tripPage, 'og:url', 'property'));
-        $this->assertSame([url('/storage/trips/rim.jpg')], $this->metaContents($tripPage, 'og:image', 'property'));
+        $this->assertSame([asset('images/maestro-logo.png')], $this->metaContents($tripPage, 'og:image', 'property'));
         $this->assertStringContainsString('Rim & Vatikan', $this->metaContents($tripPage, 'og:title', 'property')[0]);
 
         $hotelPage = $this->get(route('hotels.show', $hotel))->assertOk();
@@ -148,7 +148,10 @@ class SearchEngineTest extends TestCase
         $this->assertSame([asset('images/maestro-logo.png')], $this->metaContents($hotelPage, 'og:image', 'property'));
 
         $home = $this->get('/')->assertOk();
-        $this->assertSame([url('/storage/trips/rim.jpg')], $this->metaContents($home, 'og:image', 'property'));
+        foreach ([$home, $tripPage, $hotelPage, $this->get(route('privacy'))->assertOk(), $this->get('/?type=hotel')->assertOk()] as $page) {
+            $this->assertSame([asset('images/maestro-logo.png')], $this->metaContents($page, 'og:image', 'property'));
+            $this->assertSame([asset('images/maestro-logo.png')], $this->metaContents($page, 'twitter:image'));
+        }
     }
 
     public function test_home_page_describes_the_agency_for_local_search(): void

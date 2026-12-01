@@ -14,9 +14,6 @@
 @unless($seo['indexable'])
 @section('robots', 'noindex, follow')
 @endunless
-@if($shareImage)
-@section('share_image', $shareImage)
-@endif
 @push('structured-data')
 <script type="application/ld+json">{!! $structuredData->toScript($structuredData->travelAgency($shareImage)) !!}</script>
 @endpush

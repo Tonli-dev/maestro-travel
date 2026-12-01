@@ -184,6 +184,23 @@ class InstagramPostsTest extends TestCase
         ], false)->assertDontSee(' src="https://www.instagram.com/', false);
     }
 
+    public function test_saved_replacement_is_returned_on_the_next_revalidated_homepage_request(): void
+    {
+        DB::table('instagram_posts')->delete();
+        $post = InstagramPost::factory()->create(['url' => 'https://www.instagram.com/p/Stara123/', 'image' => null]);
+        $this->get('/')->assertOk()->assertHeader('Cache-Control', 'must-revalidate, no-cache, public')
+            ->assertSee('https://www.instagram.com/p/Stara123/embed/captioned/', false);
+
+        $this->actingAs(User::factory()->active()->create());
+        Livewire::test(InstagramPosts::class)
+            ->set('data.posts', ['a' => ['id' => $post->id, 'url' => 'https://www.instagram.com/p/Nova1234/', 'image' => null]])
+            ->call('save')->assertHasNoFormErrors();
+
+        $this->get('/')->assertOk()->assertHeader('Cache-Control', 'must-revalidate, no-cache, public')
+            ->assertSee('https://www.instagram.com/p/Nova1234/embed/captioned/', false)
+            ->assertDontSee('https://www.instagram.com/p/Stara123/', false);
+    }
+
     #[TestWith([null])]
     #[TestWith(['instagram/missing.webp'])]
     public function test_post_without_an_available_photo_shows_a_link_card_and_an_inert_embed(?string $image): void
