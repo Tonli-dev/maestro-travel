@@ -9,6 +9,7 @@ use App\Filament\Resources\Trips\Pages\EditTrip;
 use App\Models\Hotel;
 use App\Models\Trip;
 use App\Models\User;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -39,10 +40,20 @@ class CatalogAdminTest extends TestCase
         ])->call('create')->assertHasNoFormErrors();
 
         $trip = Trip::sole();
-        $this->assertSame('draft', $trip->status);
+        $this->assertSame('published', $trip->status);
         $this->assertSame('putovanje', $trip->slug);
         $this->assertCount(2, $trip->departures);
         $this->assertSame('249.90', $trip->departures->first()->price);
+    }
+
+    public function test_new_trip_departure_defaults_to_available(): void
+    {
+        $this->actingAs(User::factory()->active()->create());
+
+        Livewire::test(CreateTrip::class)
+            ->assertFormSet(['status' => 'published'])
+            ->callAction(TestAction::make('add')->schemaComponent('departures'))
+            ->assertFormSet(['departures.0.availability' => 'available']);
     }
 
     public function test_creates_hotel_with_packages_and_rates(): void

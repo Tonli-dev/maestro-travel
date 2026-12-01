@@ -71,7 +71,7 @@
 <section class="container featured-empty"><h1>Pronađite svoje sljedeće putovanje.</h1><a class="btn" href="#ponude">Pogledaj ponude @include('catalog.icon', ['name' => 'right'])</a></section>
 @endif
 <p class="sr-only" data-catalog-results-status role="status" aria-atomic="true"></p>
-<section class="container offers" id="ponude">
+<section class="container offers" id="ponude" tabindex="-1">
     <div class="section-top"><h2>
         <span class="catalog-heading-wide">Kamo vas vodi<br><em>sljedeće putovanje?</em></span>
         <span class="catalog-heading-compact">{{ $filters['type'] === 'hotel' ? 'Hotelske ponude' : 'Ponude putovanja' }}</span>
@@ -174,7 +174,7 @@
         @if($embedUrl)
             <template data-instagram-embed>
                 <iframe class="instagram-embed" data-src="{{ $embedUrl }}" title="{{ $label }} — pregled na Instagramu"
-                    height="640" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen"
+                    height="640" scrolling="no" tabindex="-1" loading="lazy" referrerpolicy="no-referrer" allow="fullscreen"
                     sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
             </template>
         @endif
@@ -182,7 +182,7 @@
             @if($post->posted_on)
                 <time datetime="{{ $post->posted_on->toDateString() }}">{{ $post->posted_on->format('d.m.Y.') }}</time>
             @endif
-            <h3>{{ $label }}</h3>
+            @if($post->title)<h3>{{ $post->title }}</h3>@endif
             @if($post->description)
                 <p>{{ $post->description }}</p>
             @endif

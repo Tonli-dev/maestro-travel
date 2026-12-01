@@ -201,6 +201,7 @@ class InstagramPostsTest extends TestCase
             ->assertSee('href="https://www.instagram.com/p/Original1/" target="_blank" rel="noopener noreferrer"', false)
             ->assertSee('&lt;b&gt;Naslov&lt;/b&gt;', false)->assertSeeText('Opis uz poveznicu')
             ->assertSeeInOrder(['<template data-instagram-embed>', ' data-src="https://www.instagram.com/p/Original1/embed/captioned/"', '</template>'], false)
+            ->assertSee('scrolling="no" tabindex="-1"', false)->assertDontSee('data-instagram-interaction', false)
             ->assertDontSee('<b>Naslov</b>', false)->assertDontSee(' src="https://www.instagram.com/', false)
             ->assertDontSee('/storage/instagram/missing.webp', false)
             ->assertSee('id="instagram-next" aria-label="Sljedeća Instagram objava" disabled', false);
@@ -215,6 +216,16 @@ class InstagramPostsTest extends TestCase
         $this->get('/')->assertOk()->assertSee('/storage/instagram/vlastita.webp', false)->assertSeeText('Vlastita')
             ->assertDontSee('<script>x</script>', false)->assertDontSee('<iframe', false)->assertDontSee('/embed/', false)
             ->assertDontSee('data-instagram-consent', false);
+    }
+
+    public function test_post_without_title_has_no_placeholder_heading(): void
+    {
+        DB::table('instagram_posts')->delete();
+        InstagramPost::factory()->create(['title' => null, 'image' => null]);
+
+        $this->get('/')->assertOk()->assertDontSee('<h3>Objava s Instagrama</h3>', false)
+            ->assertSee('aria-label="Pogledaj objavu na Instagramu: Objava s Instagrama"', false)
+            ->assertSeeText('Dopusti prikaz');
     }
 
     public function test_section_is_hidden_without_posts(): void

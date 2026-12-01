@@ -137,7 +137,7 @@ document.addEventListener('click', async (event) => {
 
 let request;
 let searchTimer;
-async function navigateCatalog(url, { detail = false, replace = false, historyUpdate = true, focusTerm = null, filterControl = null } = {}) {
+async function navigateCatalog(url, { detail = false, replace = false, historyUpdate = true, focusTerm = null, filterControl = null, scrollToCatalog = false } = {}) {
     request?.abort();
     const controller = new AbortController();
     request = controller;
@@ -170,7 +170,7 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
             const navigation = document.querySelector('.category-navigation');
             if (navigation && incomingNavigation) navigation.innerHTML = incomingNavigation.innerHTML;
             else if (navigation) navigation.remove();
-            if (navigationFocusId) document.getElementById(navigationFocusId)?.focus({ preventScroll: true });
+            if (navigationFocusId && !scrollToCatalog) document.getElementById(navigationFocusId)?.focus({ preventScroll: true });
         }
         // The dock carries the selected offer's WhatsApp and Viber text; take the new page's version.
         const incomingDock = page.querySelector('[data-contact-dock]');
@@ -201,7 +201,12 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
             const status = replacement.querySelector('#term-selection-status');
             if (status) status.textContent = replacement.dataset.selectionAnnouncement || '';
         }
-        window.scrollTo({ ...position, behavior: 'instant' });
+        if (scrollToCatalog) {
+            replacement.focus({ preventScroll: true });
+            replacement.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth' });
+        } else {
+            window.scrollTo({ ...position, behavior: 'instant' });
+        }
         if (replacement.matches('[data-hotel-detail]')) {
             detailFocus?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         }
@@ -249,7 +254,7 @@ document.addEventListener('click', (event) => {
         }
         url.search = params.toString();
     }
-    navigateCatalog(url, { filterControl: link });
+    navigateCatalog(url, { filterControl: link, scrollToCatalog: link.hasAttribute('data-scroll-to-catalog') });
 });
 document.addEventListener('submit', (event) => {
     const form = event.target;

@@ -17,20 +17,23 @@
         <label class="catalog-field catalog-search-field">Pretraži ponude
             <span class="catalog-search-box">@include('catalog.icon', ['name' => 'search'])<input id="catalog-search" type="search" name="q" maxlength="200" value="{{ $filters['q'] ?? '' }}" placeholder="Grad, država ili naziv ponude" aria-controls="catalog-results"></span>
         </label>
+        @if($shortcuts->isNotEmpty())
+            <nav class="catalog-shortcuts" aria-label="Brzi filtri kategorija">
+                @foreach($shortcuts as $label)
+                    @php($categoryName = mb_strtolower($label->name))
+                    @php($advent = str_contains($categoryName, 'advent'))
+                    @php($summer = ! $advent && str_contains($categoryName, 'ljetovanje'))
+                    @php($active = ($filters['category'] ?? '') === $label->slug)
+                    <a @class(['filter', 'category-advent' => $advent, 'category-summer' => $summer]) id="shortcut-{{ $label->id }}" data-catalog-filter data-category="{{ $label->slug }}"
+                       href="{{ route('home', $active ? \Illuminate\Support\Arr::except($filters, ['category']) : ['category' => $label->slug] + $filters) }}#ponude"
+                       @if($active) aria-current="true" aria-label="Ukloni filtar: {{ $label->name }}" @endif>@if($advent)<svg class="advent-ornament" viewBox="0 0 12 18" aria-hidden="true"><path d="M6 0v5M4 5h4" fill="none" stroke="#a7813c" stroke-width="1"/><circle cx="6" cy="11" r="4.5" fill="#a83b37"/><path d="M4 9.5c.4-.7 1-1 1.5-1" fill="none" stroke="#fff7e5" stroke-linecap="round"/></svg>@elseif($summer)@include('catalog.summer-icon')@endif{{ $label->name }}@if($advent)<svg class="advent-ornament" viewBox="0 0 12 18" aria-hidden="true"><path d="M6 0v5M4 5h4" fill="none" stroke="#a7813c" stroke-width="1"/><circle cx="6" cy="11" r="4.5" fill="#47785a"/><path d="M4 9.5c.4-.7 1-1 1.5-1" fill="none" stroke="#fff7e5" stroke-linecap="round"/></svg>@endif</a>
+                @endforeach
+            </nav>
+        @endif
         <details class="catalog-filter-disclosure" data-filter-disclosure @if($filterErrors->isNotEmpty()) open @endif>
             <summary id="catalog-more-filters" aria-controls="catalog-secondary-filters">Više filtara{{ $secondaryCount ? ' ('.$secondaryCount.')' : '' }}</summary>
         </details>
         <div class="catalog-secondary-filters" id="catalog-secondary-filters">
-            @if($shortcuts->isNotEmpty())
-                <nav class="catalog-shortcuts" aria-label="Brzi filtri kategorija">
-                    @foreach($shortcuts as $label)
-                        @php($active = ($filters['category'] ?? '') === $label->slug)
-                        <a class="filter" id="shortcut-{{ $label->id }}" data-catalog-filter data-category="{{ $label->slug }}"
-                           href="{{ route('home', $active ? \Illuminate\Support\Arr::except($filters, ['category']) : ['category' => $label->slug] + $filters) }}#ponude"
-                           @if($active) aria-current="true" aria-label="Ukloni filtar: {{ $label->name }}" @endif>{{ $label->name }}</a>
-                    @endforeach
-                </nav>
-            @endif
             @php($categories = $choices->get('category', collect())->pluck('name', 'slug')->union($selected->where('field', 'category')->pluck('name', 'value')))
             @if($categories->isNotEmpty())
                 <label class="catalog-field">Kategorija

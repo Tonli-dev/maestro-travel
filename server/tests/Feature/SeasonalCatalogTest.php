@@ -86,7 +86,7 @@ class SeasonalCatalogTest extends TestCase
         $this->get('/')->assertDontSee('Advent 2026');
         $published = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
         $published->labels()->attach($advent);
-        $this->get('/')->assertSee('data-category="advent-2026"', false);
+        $this->get('/')->assertSeeInOrder(['id="catalog-search"', 'data-category="advent-2026"', 'id="catalog-more-filters"'], false);
         $this->get('/?type=hotel')->assertDontSee('data-category="advent-2026"', false)->assertSee('Advent 2026');
         $this->get('/?region=unknown')->assertSee('data-category="advent-2026"', false);
         $advent->update(['featured' => false]);
@@ -107,14 +107,46 @@ class SeasonalCatalogTest extends TestCase
             $response->assertSee(e(route('home', ['type' => 'trip', 'category' => $label->slug])).'#ponude', false);
         }
         $response->assertSee(e(route('home', ['type' => 'hotel', 'category' => $hotelOnly->slug])).'#ponude', false)
-            ->assertSeeText('Izdvojeno');
+            ->assertSee('aria-label="Izdvojene kategorije"', false);
         $this->assertSame(1, substr_count($response->getContent(), 'class="category-navigation"'));
-        $this->assertMatchesRegularExpression('/id="featured-category-'.$hotelOnly->id.'"\s+data-catalog-filter/', $response->getContent());
+        $this->assertMatchesRegularExpression('/id="featured-category-'.$hotelOnly->id.'"[^>]*data-catalog-filter data-scroll-to-catalog[^>]*#ponude"/', $response->getContent());
+        $this->assertMatchesRegularExpression('/id="shortcut-'.$labels->first()->id.'"[^>]*data-catalog-filter(?![^>]*data-scroll-to-catalog)/', $response->getContent());
         $this->get(route('trips.show', $trip->slug))->assertSee($hotelOnly->name)
-            ->assertDontSee('id="featured-category-'.$hotelOnly->id.'" data-catalog-filter', false);
+            ->assertDontSee('data-scroll-to-catalog', false);
         $filtered = $this->get(route('home', ['type' => 'hotel', 'category' => $hotelOnly->slug]))
             ->assertViewHas('offers', fn ($offers) => $offers->total() === 1);
         $this->assertMatchesRegularExpression('/aria-current="true"\s*>Samo hoteli<\/a>/', $filtered->getContent());
+    }
+
+    public function test_featured_advent_category_has_seasonal_decoration_regardless_of_case_or_year(): void
+    {
+        $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+        $advent = Label::factory()->create(['name' => 'Bečki ADVENT 2031', 'featured' => true]);
+        $other = Label::factory()->create(['name' => 'Zimski izleti', 'featured' => true]);
+        $trip->labels()->attach([$advent->id, $other->id]);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML($this->get('/')->assertOk()->getContent());
+        $xpath = new \DOMXPath($dom);
+        $this->assertCount(1, $xpath->query('//a[@id="featured-category-'.$advent->id.'" and contains(concat(" ", normalize-space(@class), " "), " category-advent ")]'));
+        $this->assertCount(1, $xpath->query('//a[@id="shortcut-'.$advent->id.'" and contains(concat(" ", normalize-space(@class), " "), " category-advent ") and count(*[local-name()="svg"]) = 2]'));
+        $this->assertCount(2, $xpath->query('//a[@id="featured-category-'.$advent->id.'"]/*[@class="advent-ornament" and @aria-hidden="true"]'));
+        $this->assertCount(0, $xpath->query('//a[@id="featured-category-'.$other->id.'" and contains(@class, "category-advent")]'));
+    }
+
+    public function test_featured_summer_category_has_decoration_regardless_of_case_or_year(): void
+    {
+        $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+        $summer = Label::factory()->create(['name' => 'LJETOVANJE 2031', 'featured' => true]);
+        $other = Label::factory()->create(['name' => 'Zimski izleti', 'featured' => true]);
+        $trip->labels()->attach([$summer->id, $other->id]);
+
+        $dom = new \DOMDocument;
+        @$dom->loadHTML($this->get('/')->assertOk()->getContent());
+        $xpath = new \DOMXPath($dom);
+        $this->assertCount(1, $xpath->query('//a[@id="featured-category-'.$summer->id.'" and contains(concat(" ", normalize-space(@class), " "), " category-summer ")]'));
+        $this->assertCount(1, $xpath->query('//a[@id="shortcut-'.$summer->id.'" and contains(concat(" ", normalize-space(@class), " "), " category-summer ") and *[local-name()="svg"]]'));
+        $this->assertCount(0, $xpath->query('//a[@id="featured-category-'.$other->id.'" and contains(@class, "category-summer")]'));
     }
 
     public function test_featured_navigation_preserves_compatible_filters_and_offer_type(): void

@@ -138,7 +138,7 @@ class CatalogFields
     }
 
     /** @return array<DatePicker|TextInput|Select> */
-    public static function rateFields(): array
+    public static function rateFields(string $defaultAvailability = 'on_request'): array
     {
         return [
             DatePicker::make('starts_at')->label('Od')->required(),
@@ -146,7 +146,7 @@ class CatalogFields
             TextInput::make('price')->label('Cijena')->numeric()->minValue(0.01)->maxValue(99999999.99)
                 ->rules(['decimal:0,2'])->helperText('Ostavite prazno za cijenu na upit.'),
             Select::make('currency')->label('Valuta')->options(['BAM' => 'KM (BAM)'])->default('BAM')->required(),
-            Select::make('availability')->label('Dostupnost')->options(self::AVAILABILITY)->default('on_request')->required(),
+            Select::make('availability')->label('Dostupnost')->options(self::AVAILABILITY)->default($defaultAvailability)->required(),
         ];
     }
 }

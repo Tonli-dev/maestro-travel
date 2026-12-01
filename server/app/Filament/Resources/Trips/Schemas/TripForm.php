@@ -29,7 +29,7 @@ class TripForm
                 Select::make('transport')->label('Prijevoz')->options([
                     'bus' => 'Autobus', 'plane' => 'Avion', 'own' => 'Vlastiti prijevoz',
                 ]),
-                CatalogFields::status()->helperText('Spremanje sa statusom Objavljeno odmah mijenja javnu ponudu. Pregled prikazuje samo posljednje spremljene podatke. Zvjezdicom u popisu putovanja objavljeno putovanje dodajete u naslovni karusel.'),
+                CatalogFields::status()->default('published')->helperText('Spremanje sa statusom Objavljeno odmah mijenja javnu ponudu. Pregled prikazuje samo posljednje spremljene podatke. Zvjezdicom u popisu putovanja objavljeno putovanje dodajete u naslovni karusel.'),
                 CatalogFields::labels('categories', 'category'),
             ])->columns(2)->columnSpanFull(),
             Section::make('Termini')
@@ -40,7 +40,7 @@ class TripForm
                         ->schema([
                             ...array_map(
                                 fn (Field $field): Field => in_array($field->getName(), ['starts_at', 'ends_at'], true) ? $field->live() : $field,
-                                CatalogFields::rateFields(),
+                                CatalogFields::rateFields('available'),
                             ),
                             TextInput::make('departure_place')->label('Polazište')->maxLength(255),
                             TripProgramFields::departureProgram(),

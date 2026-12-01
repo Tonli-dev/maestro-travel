@@ -78,7 +78,7 @@ export function enhanceInstagramConsent() {
         }
         const height = Number(data?.details?.height);
         if (data?.type === 'MEASURE' && Number.isFinite(height) && height >= 100 && height <= 3000) {
-            frame.style.height = `${Math.min(Math.ceil(height), 820)}px`;
+            frame.style.height = `${Math.min(Math.ceil(height), 640)}px`;
         }
     });
 
