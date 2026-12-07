@@ -68,7 +68,7 @@ class AdminNavigationTest extends TestCase
         $this->assertSame(['299.00', 'Tuzla', $program->id], [$copies->last()->price, $copies->last()->departure_place, $copies->last()->trip_program_id]);
     }
 
-    public function test_trip_and_hotel_tables_show_next_current_date_and_count(): void
+    public function test_next_date_and_count_are_shown_only_in_the_trip_table(): void
     {
         $withDates = Trip::factory()->create(['title' => 'S terminima']);
         Departure::factory()->for($withDates)->create(['starts_at' => '2027-07-01', 'ends_at' => '2027-07-03']);
@@ -83,7 +83,7 @@ class AdminNavigationTest extends TestCase
 
         $hotel = Hotel::factory()->create();
         HotelRate::factory()->for(HotelPackage::factory()->for($hotel)->create(), 'hotelPackage')->create(['starts_at' => '2027-08-01', 'ends_at' => '2027-08-05', 'availability' => 'available']);
-        Livewire::test(ListHotels::class)->assertSeeText('01.08.2027.')->assertSeeText('1 aktualan termin');
+        Livewire::test(ListHotels::class)->assertSeeText($hotel->name)->assertDontSeeText('Sljedeći termin')->assertDontSeeText('01.08.2027.');
     }
 
     public function test_lists_default_to_published_and_draft_with_tabs_for_the_rest(): void
@@ -125,15 +125,15 @@ class AdminNavigationTest extends TestCase
             ->assertSee('maestro-programs', false)->assertSee('maestro-days', false)->assertSeeText('Dodaj dan u ovaj program');
     }
 
-    public function test_hotel_form_summarizes_packages_and_rates(): void
+    public function test_hotel_form_shows_descriptions_and_hides_structured_inventory(): void
     {
         $hotel = Hotel::factory()->create();
         $package = HotelPackage::factory()->for($hotel)->create(['name' => 'Polupansion', 'nights' => 7, 'price_basis' => 'room_night']);
         HotelRate::factory()->for($package, 'hotelPackage')->create(['starts_at' => '2027-06-01', 'ends_at' => '2027-06-08', 'price' => '120.00', 'availability' => 'available']);
 
         Livewire::test(EditHotel::class, ['record' => $hotel->id])
-            ->assertSeeText('Polupansion · 7 noćenja · po sobi / noć')
-            ->assertSeeText('01.06.2027. – 08.06.2027. · 8 dana · 120,00 KM · Raspoloživo');
+            ->assertSeeText('Opis hotela')->assertSeeText('Opis ponude')
+            ->assertDontSeeText('Paketi i termini')->assertDontSeeText('Dodaj paket')->assertDontSeeText('Dodaj termin/cijenu');
     }
 
     public function test_save_buttons_stay_visible_while_scrolling(): void

@@ -9,7 +9,6 @@ use App\Filament\Resources\Trips\Pages\CreateTrip;
 use App\Filament\Resources\Trips\Pages\EditTrip;
 use App\Filament\Resources\Trips\TripResource;
 use App\Models\Hotel;
-use App\Models\HotelPackage;
 use App\Models\Trip;
 use App\Models\User;
 use App\Support\CatalogAdminActions;
@@ -44,10 +43,15 @@ class CatalogPreviewTest extends TestCase
         $this->get($url)->assertRedirect('/admin/login');
         $this->get($url.'999')->assertRedirect('/admin/login');
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
-        $this->actingAs(User::factory()->active()->create())->get($url)->assertOk()
+        $preview = $this->actingAs(User::factory()->active()->create())->get($url)->assertOk()
             ->assertSee('Privatni pregled')->assertSee('posljednje spremljene podatke')->assertSee('nema status Objavljeno')
-            ->assertSee('nema budućih nepopunjenih termina')->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
             ->assertHeader('Cache-Control', 'no-store, private');
+        if ($type === 'trip') {
+            $preview->assertSee('nema budućih nepopunjenih termina');
+        } else {
+            $preview->assertDontSee('nema budućih nepopunjenih termina');
+        }
         $record->delete();
         $this->get($url)->assertNotFound();
     }
@@ -60,30 +64,24 @@ class CatalogPreviewTest extends TestCase
     {
         $record = $type === 'trip'
             ? Trip::factory()->hasDepartures(1)->create(['status' => $status])
-            : Hotel::factory()->has(HotelPackage::factory()->hasRates(1), 'packages')->create(['status' => $status]);
+            : Hotel::factory()->create(['status' => $status, 'offer_description' => 'Ogledna ponuda hotela.']);
         $this->actingAs(User::factory()->active()->create());
-        $url = CatalogAdminActions::previewUrl($record);
-        if ($type === 'hotel') {
-            $package = $record->packages->sole();
-            $url .= '?'.http_build_query(['package' => $package->id, 'rate' => $package->rates->sole()->id]);
+        $preview = $this->get(CatalogAdminActions::previewUrl($record))->assertOk()->assertSee('Privatni pregled');
+        if ($type === 'trip') {
+            $preview->assertViewHas('selected', fn ($selected): bool => $selected !== null);
+        } else {
+            $preview->assertSeeText('Ogledna ponuda hotela.');
         }
-        $this->get($url)->assertOk()->assertSee('Privatni pregled')
-            ->assertViewHas('selected', fn ($selected): bool => $selected !== null);
         $this->get(CatalogAdminActions::publicUrl($record))->assertNotFound();
     }
 
-    #[TestWith(['trip'])]
-    #[TestWith(['hotel'])]
-    public function test_preview_and_public_page_use_the_same_selected_data_and_prices(string $type): void
+    public function test_trip_preview_and_public_page_use_the_same_selected_data_and_prices(): void
     {
-        $record = $type === 'trip'
-            ? Trip::factory()->hasDepartures(2)->create(['status' => 'published'])
-            : Hotel::factory()->has(HotelPackage::factory()->hasRates(2), 'packages')->create(['status' => 'published']);
-        $option = $type === 'trip' ? $record->departures->last() : $record->packages->sole()->rates->last();
-        $query = $type === 'trip' ? ['departure' => $option->id] : ['package' => $option->hotel_package_id, 'rate' => $option->id];
+        $trip = Trip::factory()->hasDepartures(2)->create(['status' => 'published']);
+        $query = '?'.http_build_query(['departure' => $trip->departures->last()->id]);
         $this->actingAs(User::factory()->active()->create());
-        $preview = $this->get(CatalogAdminActions::previewUrl($record).'?'.http_build_query($query))->assertOk();
-        $public = $this->get(CatalogAdminActions::publicUrl($record).'?'.http_build_query($query))->assertOk()->assertDontSee('Privatni pregled');
+        $preview = $this->get(CatalogAdminActions::previewUrl($trip).$query)->assertOk();
+        $public = $this->get(CatalogAdminActions::publicUrl($trip).$query)->assertOk()->assertDontSee('Privatni pregled');
         $this->assertSame($public->viewData('selected')['id'], $preview->viewData('selected')['id']);
         $this->assertSame($public->viewData('message'), $preview->viewData('message'));
         $this->assertSame($public->viewData('offer')['minima']->pluck('price')->all(), $preview->viewData('offer')['minima']->pluck('price')->all());
@@ -99,6 +97,8 @@ class CatalogPreviewTest extends TestCase
         ])->call('create')->assertHasNoFormErrors()->assertRedirect(TripResource::getUrl('edit', ['record' => Trip::sole()]));
         $trip = Trip::sole();
         Notification::assertNotified('Ponuda je spremljena');
+        $this->assertSame(8000, Notification::make()->getDuration());
+        $this->assertSame(8000, CatalogAdminActions::notification($trip)->getDuration());
         $this->assertCount(2, $trip->departures);
         $this->get(CatalogAdminActions::previewUrl($trip))->assertOk()->assertSeeText('249,90 KM');
         $this->get(CatalogAdminActions::publicUrl($trip))->assertNotFound();
@@ -116,31 +116,25 @@ class CatalogPreviewTest extends TestCase
         $this->get('/admin/trips')->assertOk()->assertSee(CatalogAdminActions::previewUrl($trip), false)->assertSee(CatalogAdminActions::publicUrl($trip), false);
     }
 
-    public function test_hotel_can_be_created_previewed_published_and_updated_with_nested_rates(): void
+    public function test_hotel_can_be_created_previewed_published_and_updated_with_descriptions(): void
     {
         $this->actingAs(User::factory()->active()->create());
-        $rate = ['starts_at' => '2027-06-01', 'ends_at' => '2027-06-04', 'price' => '149.90', 'currency' => 'BAM', 'availability' => 'on_request'];
         Livewire::test(CreateHotel::class)->fillForm([
             'name' => 'Provjera hotela', 'destination' => 'More', 'status' => 'draft',
-            'packages' => [
-                ['name' => 'Doručak', 'price_basis' => 'person_package', 'rates' => [$rate]],
-                ['name' => 'Polupansion', 'price_basis' => 'room_package', 'rates' => [[...$rate, 'price' => '299.90']]],
-            ],
+            'description' => 'Hotel na moru.', 'offer_description' => 'Paket s doručkom.',
         ])->call('create')->assertHasNoFormErrors()->assertRedirect(HotelResource::getUrl('edit', ['record' => Hotel::sole()]));
         $hotel = Hotel::sole();
         Notification::assertNotified('Ponuda je spremljena');
-        $this->assertCount(2, $hotel->packages);
-        $this->get(CatalogAdminActions::previewUrl($hotel))->assertOk()->assertSeeText('149,90 KM')->assertSeeText('299,90 KM');
+        $this->assertCount(0, $hotel->packages);
+        $this->get(CatalogAdminActions::previewUrl($hotel))->assertOk()->assertSeeText('Paket s doručkom.');
         $this->get(CatalogAdminActions::publicUrl($hotel))->assertNotFound();
         Livewire::test(EditHotel::class, ['record' => $hotel->id])->assertActionHidden('openPublic')
             ->fillForm(['status' => 'published'])->call('save')->assertHasNoFormErrors()->assertActionVisible('openPublic');
-        $this->get(CatalogAdminActions::publicUrl($hotel))->assertOk()->assertSeeText('149,90 KM')->assertSeeText('299,90 KM');
-        $package = $hotel->packages->last();
-        Livewire::test(EditHotel::class, ['record' => $hotel->id])->fillForm([
-            'packages' => [['id' => $package->id, 'name' => 'Novi paket', 'price_basis' => 'room_night',
-                'rates' => [[...$rate, 'id' => $package->rates->sole()->id, 'price' => '89.99']]]],
-        ])->call('save')->assertHasNoFormErrors();
-        $this->get(CatalogAdminActions::publicUrl($hotel))->assertOk()->assertSee('Novi paket')->assertSeeText('89,99 KM')->assertSee('po sobi / noć')->assertDontSeeText('299,90 KM');
+        $this->get(CatalogAdminActions::publicUrl($hotel))->assertOk()->assertSeeText('Paket s doručkom.');
+        Livewire::test(EditHotel::class, ['record' => $hotel->id])
+            ->fillForm(['offer_description' => 'Paket s polupansionom.'])->call('save')->assertHasNoFormErrors();
+        $this->get(CatalogAdminActions::publicUrl($hotel))->assertOk()
+            ->assertSeeText('Hotel na moru.')->assertSeeText('Paket s polupansionom.')->assertDontSeeText('Paket s doručkom.');
         $this->get('/admin/hotels')->assertOk()->assertSee(CatalogAdminActions::previewUrl($hotel), false)->assertSee(CatalogAdminActions::publicUrl($hotel), false);
     }
 

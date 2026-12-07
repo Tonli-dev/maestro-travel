@@ -6,7 +6,6 @@ use App\Models\Country;
 use App\Models\Departure;
 use App\Models\Hotel;
 use App\Models\HotelPackage;
-use App\Models\HotelRate;
 use App\Models\Label;
 use App\Models\Trip;
 use App\Models\User;
@@ -115,102 +114,45 @@ class OfferSharingTest extends TestCase
         $this->actingAs(User::factory()->create(['is_active' => true]))->get(route('admin.preview.trips', $trip))->assertDontSee('data-share-offer', false);
     }
 
-    public function test_hotel_sharing_tracks_default_and_explicit_selection_and_empty_package(): void
+    public function test_old_hotel_links_share_the_canonical_descriptive_offer(): void
     {
-        $hotel = Hotel::factory()->create(['status' => 'published']);
-        $first = HotelPackage::factory()->for($hotel)->create();
-        $stay = HotelRate::factory()->for($first)->create(['starts_at' => '2027-01-10', 'ends_at' => '2027-01-14']);
-        $laterStay = HotelRate::factory()->for($first)->create(['starts_at' => '2027-01-20', 'ends_at' => '2027-01-24']);
-        $other = HotelPackage::factory()->for($hotel)->create();
-        $otherStay = HotelRate::factory()->for($other)->create(['starts_at' => '2027-02-10', 'ends_at' => '2027-02-14']);
-        $empty = HotelPackage::factory()->for($hotel)->create();
-        foreach ([[$first, $stay], [$first, $laterStay], [$other, $otherStay], [$empty, null]] as [$package, $rate]) {
-            $url = route('hotels.show', [$hotel->slug, 'package' => $package->id] + ($rate ? ['rate' => $rate->id] : []));
-            $request = $rate?->is($stay) ? route('hotels.show', $hotel->slug) : $url;
-            $detail = $this->get($request)->assertOk();
-            $share = $this->xpath($detail->getContent())->query('//*[@data-share-offer]')->item(0);
-            $this->assertSame($url, $share->getAttribute('data-share-url'));
-            $this->get($url)->assertViewHas('selected', fn ($selected) => $rate ? $selected['id'] === $rate->id : $selected === null);
-            if (! $rate) {
-                $this->assertStringNotContainsString('2027', $share->getAttribute('data-share-text'));
-            }
-            $xpath = $this->xpath($detail->getContent());
-            $button = $xpath->query('//*[@data-share-offer]//button[@data-share-button]')->item(0);
-            $this->assertSame('Podijeli', trim($button->textContent));
-            $this->assertSame($url, $xpath->query('//*[@data-share-fallback]//input[@readonly]')->item(0)->getAttribute('value'));
-            $detail->assertDontSeeText('Ostale aplikacije')->assertDontSee('https://wa.me/?text=', false);
-        }
-        $user = User::factory()->create(['is_active' => true]);
-        $this->actingAs($user)->get(route('admin.preview.hotels', $hotel))->assertDontSee('data-share-offer', false);
-    }
-
-    public function test_hotel_share_keeps_an_empty_month_with_an_eligible_stay_elsewhere(): void
-    {
-        $hotel = Hotel::factory()->create(['status' => 'published']);
-        $package = HotelPackage::factory()->for($hotel)->create();
-        HotelRate::factory()->for($package)->create(['starts_at' => '2026-12-10', 'ends_at' => '2026-12-13']);
-        HotelRate::factory()->for($package)->create(['starts_at' => '2027-01-10', 'ends_at' => '2027-01-13', 'availability' => 'sold_out']);
-
-        $requested = route('hotels.show', [$hotel->slug, 'package' => $package->id, 'month' => '2027-01']);
-        $response = $this->get($requested.'&sold_out=1')->assertOk()->assertViewHas('selected', null);
-        $xpath = $this->xpath($response->getContent());
+        $hotel = Hotel::factory()->create(['status' => 'published', 'offer_description' => 'Ponuda za ljeto.']);
+        $package = HotelPackage::factory()->for($hotel)->hasRates(1)->create();
+        $url = route('hotels.show', $hotel->slug);
+        $legacyQuery = '?'.http_build_query(['package' => $package->id, 'rate' => $package->rates->sole()->id, 'month' => '2027-06']);
+        $detail = $this->get($url.$legacyQuery)->assertOk()->assertSeeText('Ponuda za ljeto.');
+        $xpath = $this->xpath($detail->getContent());
         $share = $xpath->query('//*[@data-share-offer]')->item(0);
-        $url = $share->getAttribute('data-share-url');
-        $this->assertSame($url, $xpath->query('//*[@id="share-offer-url"]')->item(0)->getAttribute('value'));
-        $this->assertStringNotContainsString('2027', $share->getAttribute('data-share-text'));
-        $shared = $this->get($url)->assertOk()
-            ->assertViewHas('activePackage', fn ($active) => $active['record']->is($package))
-            ->assertViewHas('month', '2027-01')->assertViewHas('selected', null);
-        $this->assertSame($requested, $url);
-        $this->assertStringNotContainsString('Termin:', $shared->viewData('message'));
-        $this->assertCount(0, $this->xpath($shared->getContent())->query('//*[@data-hotel-inquiry]//p[@class="hotel-inquiry-dates"]'));
+        $this->assertSame($url, $share->getAttribute('data-share-url'));
+        $this->assertSame($hotel->name, $share->getAttribute('data-share-text'));
+        $this->assertSame($url, $xpath->query('//*[@data-share-fallback]//input[@readonly]')->item(0)->getAttribute('value'));
+        $this->assertSame('Podijeli', trim($xpath->query('//*[@data-share-button]')->item(0)->textContent));
+        $this->actingAs(User::factory()->active()->create())->get(route('admin.preview.hotels', $hotel))->assertDontSee('data-share-offer', false);
     }
 
-    public function test_hotel_selection_forms_restore_page_two_and_multiple_amenities(): void
+    public function test_hotel_back_link_restores_pagination_category_transport_and_multiple_amenities(): void
     {
-        $amenities = [Label::resolveName('amenity', 'Bazen'), Label::resolveName('amenity', 'Wi-Fi')];
-        $amenityIds = collect($amenities)->pluck('id')->all();
+        $amenities = collect([Label::resolveName('amenity', 'Bazen'), Label::resolveName('amenity', 'Wi-Fi')]);
         $category = Label::resolveName('category', 'Ljeto');
-        $country = Country::where('code', 'HR')->firstOrFail();
-        Hotel::factory()->count(12)->create(['status' => 'published', 'destination' => 'Makarska', 'country_id' => $country->id])
-            ->each(function (Hotel $hotel) use ($amenityIds, $category): void {
-                $hotel->labels()->attach([...$amenityIds, $category->id]);
-                HotelPackage::factory()->for($hotel)->hasRates(1)->create(['price_basis' => 'person_night']);
-            });
-
-        $hotel = Hotel::factory()->create(['status' => 'published', 'name' => 'Hotel Vidikovac', 'destination' => 'Makarska', 'country_id' => $country->id]);
-        $hotel->labels()->attach([...$amenityIds, $category->id]);
-        $first = HotelPackage::factory()->for($hotel)->create(['price_basis' => 'room_night']);
-        $june = HotelRate::factory()->for($first)->create(['starts_at' => '2027-06-11', 'ends_at' => '2027-06-15']);
-        $second = HotelPackage::factory()->for($hotel)->create(['price_basis' => 'person_night']);
-        HotelRate::factory()->for($second)->create(['starts_at' => '2027-06-11', 'ends_at' => '2027-06-15']);
-        HotelRate::factory()->for($second)->create(['starts_at' => '2027-07-02', 'ends_at' => '2027-07-06']);
-        $july = HotelRate::factory()->for($second)->create(['starts_at' => '2027-07-12', 'ends_at' => '2027-07-16']);
-        HotelRate::factory()->for($second)->create(['starts_at' => '2027-07-20', 'ends_at' => '2027-07-24', 'availability' => 'sold_out']);
+        $country = Country::where('code', 'HR')->sole();
+        $common = ['status' => 'published', 'destination' => 'Makarska', 'country_id' => $country->id];
+        $labels = [...$amenities->pluck('id'), $category->id];
+        Hotel::factory()->count(12)->create(['name' => 'Adriatik'] + $common)
+            ->each(fn (Hotel $hotel) => $hotel->labels()->attach($labels));
+        $hotel = Hotel::factory()->create(['name' => 'Hotel Vidikovac'] + $common);
+        $hotel->labels()->attach($labels);
 
         $filters = [
             'type' => 'hotel', 'q' => 'Makarska', 'country' => 'HR', 'category' => $category->slug,
-            'month' => '2027-06', 'max_price' => '150', 'page' => 2, 'amenities' => collect($amenities)->pluck('slug')->all(),
+            'transport' => 'own', 'page' => 2, 'amenities' => $amenities->pluck('slug')->all(),
         ];
-        $listing = $this->get(route('home', $filters))->assertOk()->assertSeeText('Stranica 2 od 2')->assertSeeText('Više filtara (6)');
-        $detail = $this->get($this->cardUrl($listing, $hotel->name))
-            ->assertViewHas('selected', fn ($selected) => $selected['id'] === $june->id);
-        $this->assertReturnContext($detail, $filters);
-        $detail = $this->submitSelection($detail, '//*[@data-term-id="hotel-package-'.$second->id.'"]/..');
-        $this->assertReturnContext($detail, $filters);
-        $detail = $this->submitSelection($detail, '//*[@id="hotel-month"]/../..', ['month' => '2027-07']);
-        $this->assertReturnContext($detail, $filters);
-        $detail = $this->submitSelection($detail, '//*[@data-term-id="hotel-rate-'.$july->id.'"]/..');
-        $this->assertReturnContext($detail, $filters);
-        $detail = $this->submitSelection($detail, '//*[@data-term-id="hotel-sold-out"]/../..', ['sold_out' => '1'])
-            ->assertViewHas('selected', fn ($selected) => $selected['id'] === $july->id)
-            ->assertViewHas('showSoldOut', true);
+        $listing = $this->get(route('home', $filters))->assertOk()->assertSeeText('Stranica 2 od 2');
+        $detail = $this->get($this->cardUrl($listing, $hotel->name))->assertOk();
         $return = $this->assertReturnContext($detail, $filters);
         $this->get($return)->assertViewHas('offers', fn ($offers) => $offers->currentPage() === 2 && $offers->sole()['record']->is($hotel));
         $share = $this->xpath($detail->getContent())->query('//*[@data-share-offer]')->item(0)->getAttribute('data-share-url');
-        $this->assertSame(route('hotels.show', [$hotel->slug, 'package' => $second->id, 'rate' => $july->id]), $share);
-        $this->get($share)->assertSeeText('Sve hotelske ponude')->assertDontSeeText('Natrag na rezultate')
-            ->assertViewHas('selected', fn ($selected) => $selected['id'] === $july->id);
+        $this->assertSame(route('hotels.show', $hotel->slug), $share);
+        $this->get($share)->assertSeeText('Sve hotelske ponude')->assertDontSeeText('Natrag na rezultate');
     }
 
     #[TestWith(['catalog=hotel'])]
@@ -218,7 +160,7 @@ class OfferSharingTest extends TestCase
     #[TestWith(['catalog[type]=hotel&catalog[page]=0'])]
     #[TestWith(['catalog[type]=hotel&catalog[month][]=2027-06'])]
     #[TestWith(['catalog[type]=hotel&catalog[amenities][name]=bazen'])]
-    #[TestWith(['catalog[type]=hotel&catalog[transport]=bus'])]
+    #[TestWith(['catalog[type]=hotel&catalog[transport]=train'])]
     #[TestWith(['catalog[type]=hotel&catalog[next]=https://example.com'])]
     public function test_malformed_context_uses_the_catalog_fallback(string $query): void
     {

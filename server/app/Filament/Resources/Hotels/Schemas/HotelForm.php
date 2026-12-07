@@ -13,7 +13,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Hotel editor, grouped as basics, packages with dated rates, description, photos.
+ * Hotel editor with descriptive offers and a dormant structured package section.
  */
 class HotelForm
 {
@@ -31,6 +31,7 @@ class HotelForm
                 CatalogFields::labels('amenities', 'amenity'),
             ])->columns(2)->columnSpanFull(),
             Section::make('Paketi i termini')
+                ->hidden()
                 ->description('Paket opisuje smještaj i uslugu; termini u paketu imaju datume i cijene. Za sličan paket ili termin koristite Dupliciraj.')
                 ->schema([
                     Repeater::make('packages')->hiddenLabel()->relationship()->schema([
@@ -39,7 +40,7 @@ class HotelForm
                         TextInput::make('board')->label('Usluga prehrane')->maxLength(255),
                         TextInput::make('nights')->label('Broj noćenja')->integer()->minValue(1)->maxValue(365),
                         Select::make('price_basis')->label('Cijena se odnosi na')->options([
-                            'person_package' => 'Osobu / paket', 'room_package' => 'Sobu / paket',
+                            'person_package' => 'Osobu / paket', 'room_package' => 'Paket',
                             'person_night' => 'Osobu / noć', 'room_night' => 'Sobu / noć',
                         ])->default('person_package')->required(),
                         Textarea::make('notes')->label('Uvjeti i doplate')->maxLength(10000)->columnSpanFull(),
@@ -56,7 +57,8 @@ class HotelForm
                         ->reorderable(false)->cloneable()->collapsible()->collapsed(CatalogFields::collapseSavedItems()),
                 ])->columnSpanFull(),
             Section::make('Opis')->schema([
-                Textarea::make('description')->label('Opis')->rows(5)->maxLength(20000)->columnSpanFull(),
+                Textarea::make('description')->label('Opis hotela')->rows(5)->maxLength(20000)->columnSpanFull(),
+                Textarea::make('offer_description')->label('Opis ponude')->rows(12)->maxLength(20000)->columnSpanFull(),
             ])->collapsible()->columnSpanFull(),
             Section::make('Fotografije')->schema([
                 CatalogFields::images('hotels'),

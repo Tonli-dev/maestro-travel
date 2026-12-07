@@ -52,6 +52,6 @@ class CatalogAdminActions
 
         return Notification::make()->success()->title('Ponuda je spremljena')
             ->body('Pregled prikazuje posljednje spremljene podatke. Spremanje objavljene ponude odmah mijenja javni prikaz.')
-            ->actions($actions)->persistent();
+            ->actions($actions);
     }
 }

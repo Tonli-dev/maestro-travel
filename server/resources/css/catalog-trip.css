@@ -14,9 +14,6 @@
 .trip-layout .trip-media{display:grid;gap:12px;min-width:0}
 .trip-layout .trip-photo{position:relative;aspect-ratio:4/3;min-width:0;margin:0;overflow:hidden;border-radius:5px;background:#e2e5df}
 .trip-layout .trip-photo>img,.trip-layout .trip-photo>.card-image-placeholder{position:absolute;inset:0;width:100%;height:100%;min-height:0;object-fit:cover}
-.trip-layout .trip-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.trip-layout .trip-gallery a{display:block;min-width:0;min-height:44px}
-.trip-layout .trip-gallery img,.trip-layout .trip-gallery .card-image-placeholder{width:100%;aspect-ratio:4/3;min-height:0;object-fit:cover;border-radius:3px;font-size:14px}
 .trip-layout .trip-context,.trip-layout .trip-dates,.trip-layout .trip-inquiry,.trip-layout .trip-itinerary,.trip-layout .trip-costs{min-width:0}
 .trip-layout h2{font-size:32px;line-height:1.2;margin:0 0 16px}
 .trip-layout .trip-description{max-width:65ch;margin-bottom:24px;font-size:16px;line-height:1.8;white-space:pre-line;overflow-wrap:anywhere;color:var(--muted)}
@@ -96,8 +93,6 @@
  .trip-layout h2{font-size:clamp(26px,7.3vw,32px)}
  .trip-layout .trip-photo{aspect-ratio:4/3}
  .trip-layout .trip-photo .offer-cover-icon{left:12px;right:auto}
- .trip-layout .trip-gallery{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 0 8px}
- .trip-layout .trip-gallery a{flex:0 0 100px;scroll-snap-align:start}
  .trip-layout .trip-description{margin-bottom:20px}
  .trip-layout .trip-offer-summary{gap:8px 18px}
  .trip-layout .trip-selector-inquiry{display:inline-flex;margin-bottom:8px}

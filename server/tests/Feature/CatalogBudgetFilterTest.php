@@ -6,7 +6,6 @@ use App\Models\Country;
 use App\Models\Departure;
 use App\Models\Hotel;
 use App\Models\HotelPackage;
-use App\Models\HotelRate;
 use App\Models\Label;
 use App\Models\Trip;
 use DOMDocument;
@@ -134,26 +133,13 @@ class CatalogBudgetFilterTest extends TestCase
         }
     }
 
-    #[TestWith(['room_night'])]
-    #[TestWith(['person_night'])]
-    public function test_hotel_budget_only_accepts_nightly_rates_and_opens_matching_package(string $basis): void
+    public function test_legacy_hotel_month_and_budget_no_longer_exclude_hotels(): void
     {
         $hotel = Hotel::factory()->create(['status' => 'published']);
-        $package = HotelPackage::factory()->for($hotel)->create(['price_basis' => 'room_package']);
-        $unknown = HotelRate::factory()->for($package)->create(['starts_at' => '2027-06-01', 'price' => null]);
-        HotelRate::factory()->for($package)->create(['starts_at' => '2027-06-02', 'price' => '1']);
-        $nightly = HotelPackage::factory()->for($hotel)->create(['price_basis' => $basis]);
-        $rate = HotelRate::factory()->for($nightly)->create(['starts_at' => '2027-06-03', 'price' => '199.99']);
-        $listing = $this->get('/?type=hotel&max_price=200')->assertOk()
-            ->assertSeeText('03.06.2027. – 04.06.2027.')
-            ->assertSeeText($basis === 'room_night' ? 'po sobi / noć' : 'po osobi / noć')
-            ->assertSeeText('199,99 KM')->assertSeeText('Raspoloživost na upit');
-        $match = $listing->viewData('offers')->sole();
-        $this->assertSame($basis, $match['match']['basis']);
-        $this->get($match['url'])->assertOk()->assertViewHas('selected', fn ($selected) => $selected['id'] === $rate->id && $selected['package']->is($nightly));
-        $this->get('/?type=hotel&max_price=10')->assertViewHas('offers', fn ($offers) => $offers->isEmpty());
-        $this->get('/?type=hotel&month=2027-06')->assertOk()->assertSeeText('Na upit')
-            ->assertViewHas('offers', fn ($offers) => $offers->sole()['match']['id'] === $unknown->id);
+        $this->get('/?type=hotel&month=2027-01&max_price=0')->assertOk()
+            ->assertViewHas('filters', ['type' => 'hotel'])
+            ->assertViewHas('offers', fn ($offers) => $offers->sole()['record']->is($hotel))
+            ->assertDontSee('id="catalog-month"', false)->assertDontSee('id="catalog-budget"', false);
     }
 
     public function test_shortcuts_chips_and_pagination_use_the_matching_inventory(): void
@@ -170,20 +156,14 @@ class CatalogBudgetFilterTest extends TestCase
             ->assertSeeText('Prikaži prvu stranicu')->assertDontSeeText('Trenutačno nema ponuda za ovaj odabir.');
         $this->assertSame(['type' => 'trip', 'month' => '2027-06'], collect($result->viewData('chips'))->firstWhere('field', 'max_price')['remaining']);
         $this->get('/?month=2027-06&max_price=0')->assertViewHas('shortcuts', fn ($shortcuts) => $shortcuts->pluck('slug')->all() === ['ljeto']);
-        $this->get('/?type=hotel&month=2027-06')->assertOk()->assertSee('Lipanj 2027.')->assertSee('Pokušajte odabrati drugi mjesec.');
     }
 
-    #[TestWith(['trip', ['transport' => 'bus']])]
-    #[TestWith(['hotel', ['amenities' => ['bazen', 'wifi']]])]
-    public function test_empty_state_recovery_clears_one_filter_at_a_time(string $type, array $typeFilters): void
+    public function test_empty_state_recovery_clears_one_filter_at_a_time(): void
     {
-        foreach ($typeFilters['amenities'] ?? [] as $amenity) {
-            Label::factory()->create(['kind' => 'amenity', 'name' => $amenity]);
-        }
         $filters = [
-            'type' => $type, 'q' => 'Čakovec', 'country' => 'HR', 'category' => 'ljeto',
-            'month' => '2027-06', 'max_price' => '0',
-        ] + $typeFilters;
+            'type' => 'trip', 'q' => 'Čakovec', 'country' => 'HR', 'category' => 'ljeto',
+            'month' => '2027-06', 'max_price' => '0', 'transport' => 'bus',
+        ];
         $response = $this->get(route('home', $filters + ['page' => 2]))->assertOk()->assertSeeText('Nema pronađenih ponuda.');
         $document = new DOMDocument;
         @$document->loadHTML($response->getContent());
@@ -215,7 +195,10 @@ class CatalogBudgetFilterTest extends TestCase
             $typeFilter = ['transport' => 'bus'];
         }
         $offer->labels()->attach($label);
-        $filters = ['type' => $type, 'q' => 'Zagreb', 'country' => 'HR', 'month' => '2027-06', 'max_price' => '250'] + $typeFilter;
+        $filters = ['type' => $type, 'q' => 'Zagreb', 'country' => 'HR'] + $typeFilter;
+        if ($type === 'trip') {
+            $filters += ['month' => '2027-06', 'max_price' => '250'];
+        }
         $activeFilters = ['category' => $label->slug] + $filters;
         $id = 'shortcut-'.$label->id;
 
@@ -246,6 +229,6 @@ class CatalogBudgetFilterTest extends TestCase
     public function test_invalid_shared_filter_shows_a_field_error(string $query, string $message): void
     {
         $response = $this->get('/?'.$query)->assertOk()->assertSee($message)->assertDontSee('class="trip-card"', false);
-        $this->assertMatchesRegularExpression('/data-filter-disclosure\s+open/', $response->getContent());
+        $response->assertSee('Ukloni neispravne filtre')->assertSee('role="alert"', false);
     }
 }

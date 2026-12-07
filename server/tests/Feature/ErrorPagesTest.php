@@ -13,7 +13,7 @@ class ErrorPagesTest extends TestCase
 
         $this->get('/test-maintenance')->assertStatus(503)
             ->assertSeeText('Trenutačno uređujemo stranicu.')
-            ->assertSee('href="tel:+38762102006"', false)
+            ->assertSee('href="tel:+38763994995"', false)
             ->assertDontSee('/build/', false);
     }
 
@@ -24,7 +24,7 @@ class ErrorPagesTest extends TestCase
 
         $this->get('/test-error')->assertStatus(500)
             ->assertSeeText('Stranica je trenutačno nedostupna.')
-            ->assertSee('href="tel:+38762102006"', false)
+            ->assertSee('href="tel:+38763994995"', false)
             ->assertDontSee('private internal detail');
     }
 }

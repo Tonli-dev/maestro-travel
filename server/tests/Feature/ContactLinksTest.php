@@ -3,11 +3,38 @@
 namespace Tests\Feature;
 
 use App\Support\ContactLinks;
+use App\Support\StructuredData;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ContactLinksTest extends TestCase
 {
+    use LazilyRefreshDatabase;
+
+    public function test_configured_contact_details_are_used_in_public_page_and_metadata(): void
+    {
+        config(['contact.email' => 'info@example.test', 'contact.business_number' => '+387600000000', 'contact.business_display' => '060 000 0000', 'contact.whatsapp_number' => '+387600000000', 'contact.viber_number' => '+387600000000']);
+
+        $this->get('/')->assertOk()->assertSee('mailto:info@example.test', false)
+            ->assertSee('tel:+387600000000', false)->assertSeeText('060 000 0000');
+        $agency = app(StructuredData::class)->travelAgency();
+        $this->assertSame('info@example.test', $agency['email']);
+        $this->assertSame('+387600000000', $agency['telephone']);
+        $this->assertSame('https://wa.me/387600000000?text=Ponuda', (new ContactLinks)->whatsapp('Ponuda'));
+        $this->assertSame('+387600000000', (new ContactLinks)->viberNumber());
+    }
+
+    public function test_default_contact_channels_share_the_business_number(): void
+    {
+        $links = new ContactLinks;
+
+        $this->assertSame('+38763994995', config('contact.business_number'));
+        $this->assertSame('063 994 995', config('contact.business_display'));
+        $this->assertSame('https://wa.me/38763994995?text=Ponuda', $links->whatsapp('Ponuda'));
+        $this->assertSame('+38763994995', $links->viberNumber());
+    }
+
     public function test_unconfigured_contacts_do_not_use_demo_numbers(): void
     {
         config(['contact.whatsapp_number' => null, 'contact.viber_number' => null]);

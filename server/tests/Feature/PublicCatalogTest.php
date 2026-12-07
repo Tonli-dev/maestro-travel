@@ -45,7 +45,7 @@ class PublicCatalogTest extends TestCase
             $xpath = new DOMXPath($document);
             $this->assertCount(1, $xpath->query('//*[contains(@class, "catalog-empty-contacts")]//a[starts-with(@href, "https://wa.me/387600000000")]'));
             $this->assertCount(1, $xpath->query('//*[contains(@class, "catalog-empty-contacts")]//a[starts-with(@href, "viber://chat?number=")]'));
-            $this->assertCount(1, $xpath->query('//*[contains(@class, "catalog-empty-contacts")]//a[@href="tel:+38762102006"]'));
+            $this->assertCount(1, $xpath->query('//*[contains(@class, "catalog-empty-contacts")]//a[@href="tel:+38763994995"]'));
         }
 
         config(['contact.whatsapp_number' => null, 'contact.viber_number' => null]);
@@ -71,7 +71,7 @@ class PublicCatalogTest extends TestCase
             ->assertSeeText('Privatnost')->assertSeeText('Maestro Travel d.o.o.')
             ->assertSeeText('Kolačići i Instagram')->assertSeeText('180 dana')
             ->assertSee('data-instagram-choice="deny"', false)->assertDontSee('<iframe', false)
-            ->assertSee('mailto:rezervacija@maestro.ba', false)
+            ->assertSee('mailto:rezervacije@maestro.ba', false)
             ->assertSee('aria-current="page"', false);
     }
 
@@ -104,7 +104,8 @@ class PublicCatalogTest extends TestCase
         $this->get('/')->assertOk()->assertViewHas('offers', fn ($offers): bool => $offers->pluck('title')->all() === ['Ranije putovanje', 'Zadar']);
         $this->get('/?q=orasJE&type=hotel')->assertOk()->assertViewHas('offers', fn ($offers): bool => $offers->pluck('title')->all() === ['Orašje hotel']);
         $this->get('/?q=hrvatska&transport=bus')->assertOk()->assertViewHas('offers', fn ($offers): bool => $offers->pluck('title')->all() === ['Zadar']);
-        $this->get('/?type=hotel&transport=plane')->assertOk()->assertViewHas('offers', fn ($offers): bool => $offers->pluck('title')->all() === ['Orašje hotel']);
+        $this->get('/?type=hotel&transport=own')->assertOk()->assertViewHas('offers', fn ($offers): bool => $offers->pluck('title')->all() === ['Orašje hotel']);
+        $this->get('/?type=hotel&transport=plane')->assertOk()->assertViewHas('offers', fn ($offers): bool => $offers->isEmpty());
     }
 
     public function test_trip_minimum_excludes_past_and_sold_out_and_preserves_decimals(): void
@@ -123,69 +124,27 @@ class PublicCatalogTest extends TestCase
             ->assertOk()->assertSee('Odabrani termin nije dostupan')->assertViewHas('selected', fn ($selected): bool => $selected['id'] === $earliest->id);
     }
 
-    public function test_hotel_cards_show_one_starting_price_in_basis_priority_order(): void
+    public function test_hotel_cards_include_published_hotels_with_or_without_structured_rates(): void
     {
-        $hotel = Hotel::factory()->create(['status' => 'published', 'name' => 'Hotel Laguna', 'stars' => 4]);
-        $hotel->labels()->attach(Label::resolveName('amenity', 'Bazen'));
-        $rates = [];
-        foreach (['room_night' => '89.90', 'room_package' => '99.90', 'person_package' => '299.90', 'person_night' => '149.90'] as $basis => $price) {
-            $package = HotelPackage::factory()->for($hotel)->create(['price_basis' => $basis]);
-            $rates[$basis] = HotelRate::factory()->for($package)->create(['price' => $price]);
-        }
-        HotelRate::factory()->for($rates['person_night']->hotelPackage)->create(['price' => '199.90']);
-        $response = $this->get(route('hotels.show', $hotel->slug))->assertOk()
-            ->assertSee('po osobi / paket')->assertSee('po sobi / paket')->assertSee('po osobi / noć')->assertSee('po sobi / noć');
-        $this->assertCount(4, $response->viewData('offer')['minima']);
-        foreach ([
-            'person_night' => ['149,90 KM', 'noćenje po osobi'],
-            'person_package' => ['299,90 KM', 'paket po osobi'],
-            'room_package' => ['99,90 KM', 'paket po sobi'],
-            'room_night' => ['89,90 KM', 'noć'],
-        ] as $basis => [$price, $label]) {
-            $listing = $this->get('/?type=hotel')->assertOk()->assertSeeText('★★★★')->assertSeeText('Bazen');
-            $document = new DOMDocument;
-            @$document->loadHTML('<?xml encoding="UTF-8">'.$listing->getContent());
-            $xpath = new DOMXPath($document);
-            $prices = $xpath->query('//article//div[@class="price"]');
-            $this->assertCount(1, $prices);
-            $this->assertSame("Već od: {$price} {$label} Raspoloživost na upit", trim(preg_replace('/\s+/', ' ', $prices->item(0)->textContent)));
-            $rates[$basis]->hotelPackage->rates()->update(['price' => null]);
-        }
-    }
-
-    public function test_hotel_card_only_uses_eligible_known_rates_and_handles_unknown_prices(): void
-    {
-        $hotel = Hotel::factory()->create(['status' => 'published']);
-        $package = HotelPackage::factory()->for($hotel)->create(['price_basis' => 'room_night']);
-        HotelRate::factory()->for($package)->create(['price' => '180', 'availability' => 'on_request']);
-        HotelRate::factory()->for($package)->create(['price' => '2', 'availability' => 'sold_out']);
-        HotelRate::factory()->for($package)->create(['price' => '1', 'starts_at' => '2027-05-09']);
-        $otherPackage = HotelPackage::factory()->for($hotel)->create(['price_basis' => 'person_package']);
-        HotelRate::factory()->for($otherPackage)->create(['price' => null]);
+        $laguna = Hotel::factory()->create(['status' => 'published', 'name' => 'Hotel Laguna', 'stars' => 4]);
+        $laguna->labels()->attach(Label::resolveName('amenity', 'Bazen'));
+        HotelRate::factory()->for(HotelPackage::factory()->for($laguna)->create())->create(['price' => '649.50']);
+        Hotel::factory()->create(['status' => 'published', 'name' => 'Hotel Adriatik']);
+        Hotel::factory()->create(['status' => 'draft', 'name' => 'Hotel Nacrt']);
 
         $this->get('/?type=hotel')->assertOk()
-            ->assertSeeTextInOrder(['Već od:', '180 KM', 'noć', 'Raspoloživost na upit'])
-            ->assertDontSeeText('1 KM')->assertDontSeeText('2 KM');
-        $package->rates()->where('availability', 'on_request')->update(['price' => null]);
-        $this->get('/?type=hotel')->assertOk()->assertSeeText('Na upit')->assertDontSeeText('Već od:');
+            ->assertViewHas('offers', fn ($offers) => $offers->pluck('title')->all() === ['Hotel Adriatik', 'Hotel Laguna'])
+            ->assertSeeText('★★★★')->assertSeeText('Bazen')->assertSeeText('Ponuda i detalji')
+            ->assertDontSeeText('649,50 KM')->assertDontSeeText('Hotel Nacrt');
     }
 
-    #[TestWith(['trip'])]
-    #[TestWith(['hotel'])]
-    public function test_no_current_options_hides_card_but_retains_published_detail(string $type): void
+    public function test_no_current_trip_departure_hides_card_but_retains_published_detail(): void
     {
-        $record = $type === 'trip'
-            ? Trip::factory()->create(['status' => 'published', 'title' => 'Istekla ponuda'])
-            : Hotel::factory()->create(['status' => 'published', 'name' => 'Istekla ponuda']);
-        if ($type === 'trip') {
-            Departure::factory()->for($record)->create(['starts_at' => '2027-05-09', 'ends_at' => '2027-05-12']);
-        } else {
-            HotelRate::factory()->for(HotelPackage::factory()->for($record)->create())->create(['availability' => 'sold_out']);
-        }
-        $this->get('/?type='.$type)->assertOk()->assertDontSee('Istekla ponuda');
-        $this->get(route($type === 'trip' ? 'trips.show' : 'hotels.show', $record->slug))
-            ->assertOk()->assertSee('Trenutačno nema aktualnih termina')
-            ->assertDontSeeText('249,90 KM')->assertDontSeeText('149,90 KM')->assertViewHas('selected', null);
+        $trip = Trip::factory()->create(['status' => 'published', 'title' => 'Istekla ponuda']);
+        Departure::factory()->for($trip)->create(['starts_at' => '2027-05-09', 'ends_at' => '2027-05-12']);
+        $this->get('/')->assertOk()->assertDontSeeText('Istekla ponuda');
+        $this->get(route('trips.show', $trip->slug))->assertOk()->assertSeeText('Trenutačno nema aktualnih termina')
+            ->assertDontSeeText('249,90 KM')->assertViewHas('selected', null);
     }
 
     public function test_trip_selection_rejects_foreign_removed_and_malformed_ids_and_updates_contact(): void
@@ -206,48 +165,16 @@ class PublicCatalogTest extends TestCase
         }
     }
 
-    public function test_hotel_selection_validates_package_and_rate_together(): void
-    {
-        config(['contact.whatsapp_number' => '387600000000']);
-        $hotel = Hotel::factory()->create(['status' => 'published', 'name' => 'More']);
-        $first = HotelPackage::factory()->for($hotel)->hasRates(1)->create(['name' => 'Doručak']);
-        $second = HotelPackage::factory()->for($hotel)->hasRates(1)->create(['name' => 'Polupansion', 'price_basis' => 'room_package']);
-        $foreign = HotelRate::factory()->create();
-        $url = route('hotels.show', $hotel->slug);
-        $response = $this->get($url.'?package='.$second->id.'&rate='.$second->rates->sole()->id)->assertOk();
-        $this->assertSame($second->id, $response->viewData('selected')['package']->id);
-        $this->assertStringContainsString('Paket: Polupansion.', $response->viewData('message'));
-        $this->assertStringContainsString('po sobi / paket', rawurldecode($response->viewData('whatsapp')));
-        foreach (['package='.$first->id.'&rate='.$second->rates->sole()->id, 'package='.$first->id.'&rate='.$foreign->id, 'rate='.$second->rates->sole()->id] as $query) {
-            $this->get($url.'?'.$query)->assertOk()->assertSee('Odabrani termin nije dostupan')
-                ->assertViewHas('selected', fn ($selected): bool => $selected['id'] === $first->rates->sole()->id)
-                ->assertViewHas('invalidSelection', true);
-        }
-    }
-
-    #[TestWith(['trip'])]
-    #[TestWith(['hotel'])]
-    public function test_midnight_in_sarajevo_expires_yesterdays_options(string $type): void
+    public function test_midnight_in_sarajevo_expires_yesterdays_departures(): void
     {
         $this->travelTo(Carbon::parse('2027-05-10 23:59:59', 'Europe/Sarajevo'));
-        $record = $type === 'trip' ? Trip::factory()->create(['status' => 'published']) : Hotel::factory()->create(['status' => 'published']);
-        $parent = $type === 'trip' ? $record : HotelPackage::factory()->for($record)->create();
-        $factory = $type === 'trip' ? Departure::factory() : HotelRate::factory();
-        $today = $factory->for($parent)->create(['starts_at' => '2027-05-10', 'ends_at' => '2027-05-13']);
-        $tomorrow = $factory->for($parent)->create(['starts_at' => '2027-05-11', 'ends_at' => '2027-05-13']);
-        $url = route($type === 'trip' ? 'trips.show' : 'hotels.show', $record->slug);
-        if ($type === 'hotel') {
-            $url .= '?package='.$parent->id.'&rate='.$today->id;
-        }
+        $trip = Trip::factory()->create(['status' => 'published']);
+        $today = Departure::factory()->for($trip)->create(['starts_at' => '2027-05-10', 'ends_at' => '2027-05-13']);
+        $tomorrow = Departure::factory()->for($trip)->create(['starts_at' => '2027-05-11', 'ends_at' => '2027-05-13']);
+        $url = route('trips.show', $trip->slug);
         $this->get($url)->assertOk()->assertViewHas('selected', fn ($selected): bool => $selected['id'] === $today->id);
         $this->travelTo(Carbon::parse('2027-05-11 00:00:00', 'Europe/Sarajevo'));
-        if ($type === 'hotel') {
-            $this->get($url)->assertOk()->assertViewHas('selected', fn ($selected): bool => $selected['id'] === $tomorrow->id)
-                ->assertViewHas('invalidSelection', true)
-                ->assertViewHas('visibleOptions', fn ($options): bool => $options->sole()['id'] === $tomorrow->id);
-        } else {
-            $this->get($url)->assertOk()->assertViewHas('selected', fn ($selected): bool => $selected['id'] === $tomorrow->id);
-        }
+        $this->get($url)->assertOk()->assertViewHas('selected', fn ($selected): bool => $selected['id'] === $tomorrow->id);
     }
 
     public function test_content_is_escaped_and_missing_channels_have_no_demo_fallback(): void
@@ -298,7 +225,8 @@ class PublicCatalogTest extends TestCase
         Trip::factory()->hasDepartures(1)->create(['status' => 'published', 'transport' => 'own']);
         $response = $this->get('/?type=hotel&q=More')->assertOk()
             ->assertViewHas('offers', fn ($offers): bool => $offers->isEmpty())
-            ->assertDontSee('id="catalog-transport"', false);
+            ->assertSee('id="catalog-transport"', false)->assertSeeText('Vlastiti prijevoz')
+            ->assertDontSeeText('Avionom');
 
         $this->get('/?type=trip&q=More')->assertOk()->assertViewHas('availableTransports', ['own'])->assertSee('Vlastiti prijevoz');
         $this->get('/?transport=own')->assertOk()

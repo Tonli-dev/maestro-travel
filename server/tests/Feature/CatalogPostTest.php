@@ -151,7 +151,7 @@ class CatalogPostTest extends TestCase
     }
 
     #[TestWith(['person_package', 'po osobi / paket'])]
-    #[TestWith(['room_package', 'po sobi / paket'])]
+    #[TestWith(['room_package', 'paket'])]
     #[TestWith(['person_night', 'po osobi / noć'])]
     #[TestWith(['room_night', 'po sobi / noć'])]
     public function test_hotel_prompt_uses_the_saved_package_price_basis(string $basis, string $label): void

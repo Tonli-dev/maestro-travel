@@ -50,15 +50,17 @@
 <a class="skip" href="#main">Preskoči na sadržaj</a>
 <header class="header">
     <div class="container header-inner">
-        <a class="brand" href="{{ route('home') }}" aria-label="Maestro Travel — početna"><img src="{{ asset('images/maestro-logo.png') }}" alt="Maestro Travel" width="808" height="211"></a>
+        <a class="brand" href="{{ route('home') }}" aria-label="Turistička agencija Maestro Travel — početna">
+            <span class="brand-caption">Turistička agencija</span>
+            <img src="{{ asset('images/maestro-logo.png') }}" alt="Maestro Travel" width="808" height="211">
+        </a>
         <nav aria-label="Glavna navigacija">
-            <a href="{{ route('home', ['type' => 'trip']) }}#ponude">Putovanja</a>
             <a href="{{ route('home', ['type' => 'hotel']) }}#ponude">Hoteli</a>
-            <a href="{{ route('home') }}#o-nama">O nama</a>
-            {{-- The contact section is on every page, so this scrolls on the current page instead of reloading the home page. --}}
-            <a href="#kontakt">Kontakt</a>
+            <a href="{{ route('home', ['type' => 'trip']) }}#ponude">Putovanja</a>
+            <a href="{{ route('home', ['type' => 'hotel', 'category' => $summerCategory]) }}#ponude">Ljetovanja</a>
+            <a href="{{ route('home', ['type' => 'recommendations']) }}#ponude">Naša preporuka</a>
         </nav>
-        <a class="header-phone" href="tel:+38762102006">@include('catalog.icon', ['name' => 'phone']) 062 102 006</a>
+        <a class="header-phone" href="tel:{{ config('contact.business_number') }}">@include('catalog.icon', ['name' => 'phone']) {{ config('contact.business_display') }}</a>
     </div>
 </header>
 @include('catalog.category-navigation')
@@ -71,7 +73,7 @@
             <div class="contact-channels">
                 @include('catalog.whatsapp-button', ['whatsappUrl' => $floatingWhatsapp, 'footer' => true])
                 @include('catalog.viber-button', ['viberUrl' => $dockViberUrl, 'viberNumber' => $dockViber])
-                <a class="btn secondary catalog-call-button" href="tel:+38762102006">@include('catalog.icon', ['name' => 'phone']) <span>Nazovite 062 102 006</span></a>
+                <a class="btn secondary catalog-call-button" href="tel:{{ config('contact.business_number') }}">@include('catalog.icon', ['name' => 'phone']) <span>Nazovite {{ config('contact.business_display') }}</span></a>
             </div>
             {{-- Font Awesome Free brand icons, CC BY 4.0: https://fontawesome.com/license/free --}}
             <div class="contact-social" aria-label="Društvene mreže">
@@ -80,7 +82,7 @@
             </div>
         </div>
         <div class="contact-data">
-            <div><small>PIŠITE NAM</small><a href="mailto:rezervacija@maestro.ba">rezervacija@maestro.ba</a></div>
+            @if(config('contact.email'))<div><small>PIŠITE NAM</small><a href="mailto:{{ config('contact.email') }}">{{ config('contact.email') }}</a></div>@endif
             <div>
                 <small>POSJETITE NAS</small>
                 <p>Treća ulica br. 44<br>76270 Orašje</p>

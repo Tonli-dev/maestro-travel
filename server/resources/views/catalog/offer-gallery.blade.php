@@ -17,7 +17,7 @@
         <small>Fotografija Zagreba: <a href="https://commons.wikimedia.org/wiki/File:Christmas_Market_in_Zagreb3.JPG">Croq</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> (smanjena, WebP).</small>
     @endif
     @if(count($images) > 1)
-        <div class="{{ $galleryType }}-gallery" role="group" aria-label="Galerija fotografija">
+        <div class="offer-thumbnails" role="group" aria-label="Galerija fotografija">
             @foreach(array_slice($images, 1) as $image)
                 <a data-gallery-photo href="{{ $image }}" target="_blank" rel="noopener noreferrer" aria-label="Otvori fotografiju {{ $loop->iteration + 1 }}: {{ $title }}">
                     <img data-catalog-image src="{{ $image }}" alt="{{ $title }} — fotografija {{ $loop->iteration + 1 }}" width="180" height="120" loading="lazy">

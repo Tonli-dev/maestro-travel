@@ -3,14 +3,13 @@
 namespace App\Support;
 
 use App\Models\Country;
-use App\Models\Departure;
 use App\Models\Hotel;
-use App\Models\HotelRate;
 use App\Models\InstagramPost;
 use App\Models\Label;
 use App\Models\Trip;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -21,10 +20,16 @@ class CatalogListing
     public function __construct(private CatalogPresentation $catalog) {}
 
     /** @param array{type: string, q?: string, transport?: string, category?: string, country?: string, amenities?: list<string>, month?: string, max_price?: string} $filters */
-    public function results(array $filters): array
+    public function results(array $filters, bool $recommendedOnly = false, array $catalogContext = []): array
     {
+        if ($filters['type'] === 'recommendations') {
+            return $this->recommendedResults($filters);
+        }
         $hotel = $filters['type'] === 'hotel';
         $active = $this->current($hotel);
+        if ($recommendedOnly) {
+            $active->whereHas('categories', fn (Builder $query) => $query->where('name_key', Label::nameKey('Naša preporuka')));
+        }
         $offerRelation = $hotel ? 'hotels' : 'trips';
         $currentOffer = fn (Builder $query) => $query->whereIn(
             $query->qualifyColumn('id'), (clone $active)->select('id'),
@@ -37,8 +42,8 @@ class CatalogListing
         $countryRelation = $hotel ? 'country' : 'countries';
         $query = clone $active;
         $matching = null;
-        if (isset($filters['month']) || isset($filters['max_price'])) {
-            $matching = function (Builder|Relation $dates) use ($filters, $hotel): void {
+        if (! $hotel && (isset($filters['month']) || isset($filters['max_price']))) {
+            $matching = function (Builder|Relation $dates) use ($filters): void {
                 $this->catalog->eligible($dates);
                 if (isset($filters['month'])) {
                     $dates->where('starts_at', '>=', $filters['month'].'-01')
@@ -46,14 +51,10 @@ class CatalogListing
                 }
                 if (isset($filters['max_price'])) {
                     $dates->where('price', '<=', $filters['max_price']);
-                    if ($hotel) {
-                        $dates->whereHas('hotelPackage', fn (Builder $package) => $package->whereIn('price_basis', ['person_night', 'room_night']));
-                    }
                 }
             };
-            $query->whereHas($hotel ? 'rates' : 'departures', $matching);
+            $query->whereHas('departures', $matching);
         }
-        $months = $this->months($hotel, $filters['month'] ?? null);
 
         if (isset($filters['q'])) {
             $terms = preg_split('/\s+/', $this->catalog->normalize($filters['q']), flags: PREG_SPLIT_NO_EMPTY);
@@ -65,7 +66,11 @@ class CatalogListing
             }
         }
         if (isset($filters['transport'])) {
-            $query->where('transport', $filters['transport']);
+            if (! $hotel) {
+                $query->where('transport', $filters['transport']);
+            } elseif ($filters['transport'] !== 'own') {
+                $query->whereRaw('1 = 0');
+            }
         }
         if (isset($filters['country'])) {
             $query->whereHas($countryRelation, fn (Builder $country) => $country->where('code', $filters['country']));
@@ -79,16 +84,17 @@ class CatalogListing
         if (isset($filters['category'])) {
             $query->whereHas('categories', fn (Builder $q) => $q->where('slug', $filters['category']));
         }
-
-        $offers = $this->ordered($query, $hotel, $matching)->paginate(12)->appends($filters)->fragment('ponude');
-        $context = $filters + ['page' => $offers->currentPage()];
-        $offers->through(fn ($record) => $this->catalog->offer($record, matched: $matching !== null, context: $context, highlightUpcoming: ! $hotel));
+        $offers = $this->ordered($query, $hotel, $matching)->paginate($recommendedOnly ? PHP_INT_MAX : 12, page: $recommendedOnly ? 1 : null)->appends($filters)->fragment('ponude');
+        $context = $catalogContext ?: $filters + ['page' => $offers->currentPage()];
+        $offers->through(fn (Trip|Hotel $record) => $record instanceof Hotel
+            ? $this->catalog->hotelOffer($record, $context)
+            : $this->catalog->offer($record, matched: $matching !== null, context: $context, highlightUpcoming: true));
         $featured = $this->featured();
-        $availableTransports = $hotel ? [] : (clone $active)->whereNotNull('transport')->distinct()->pluck('transport')->all();
+        $availableTransports = $hotel ? ['own'] : (clone $active)->whereNotNull('transport')->distinct()->pluck('transport')->all();
 
         $instagramPosts = InstagramPost::query()->ordered()->limit(InstagramPost::MAX_POSTS)->get();
 
-        return compact('offers', 'months', 'featured', 'filters', 'shortcuts', 'availableTransports', 'instagramPosts', 'countryChoices') + [
+        return compact('offers', 'featured', 'filters', 'shortcuts', 'availableTransports', 'instagramPosts', 'countryChoices') + [
             'choices' => $choices->groupBy('kind'),
             'chips' => $this->chips($filters, $countryChoices),
             'preview' => false,
@@ -106,6 +112,31 @@ class CatalogListing
         $trips = $starred->isNotEmpty() ? $starred : $this->ordered($this->current(false), false)->limit(3)->get();
 
         return $trips->map(fn (Trip $trip) => $this->catalog->offer($trip, matched: true));
+    }
+
+    private function recommendedResults(array $filters): array
+    {
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $context = $filters + ['page' => $page];
+        $hotels = $this->results(['type' => 'hotel'] + $filters, true, $context);
+        $trips = $this->results(['type' => 'trip'] + $filters, true, $context);
+        $combined = $hotels['offers']->getCollection()->concat($trips['offers']->getCollection());
+        $offers = new LengthAwarePaginator($combined->forPage($page, 12)->values(), $combined->count(), 12, $page, [
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
+        ]);
+        $offers->appends($filters)->fragment('ponude');
+        $choices = $hotels['choices']->get('category', collect())->concat($trips['choices']->get('category', collect()))->unique('id')->sortBy('name')->values();
+        $countries = $hotels['countryChoices']->union($trips['countryChoices'])->sort();
+
+        return array_replace($trips, [
+            'offers' => $offers,
+            'filters' => $filters,
+            'choices' => collect(['category' => $choices]),
+            'shortcuts' => $choices->where('featured', true)->values(),
+            'countryChoices' => $countries,
+            'availableTransports' => array_unique([...$hotels['availableTransports'], ...$trips['availableTransports']]),
+            'chips' => $this->chips($filters, $countries),
+        ]);
     }
 
     /** Featured navigation categories with eligible public offers, preferring trips. */
@@ -130,30 +161,19 @@ class CatalogListing
     {
         $query = $hotel ? Hotel::query() : Trip::query();
 
-        return $query->where('status', 'published')->whereHas($hotel ? 'rates' : 'departures', $this->catalog->eligible(...));
+        return $query->where('status', 'published')
+            ->when(! $hotel, fn (Builder $query) => $query->whereHas('departures', $this->catalog->eligible(...)));
     }
 
     private function ordered(Builder $query, bool $hotel, ?callable $matching = null): Builder
     {
-        $dates = $hotel ? 'rates' : 'departures';
-
-        return $query->withMin([$dates.' as next_date' => $matching ?? $this->catalog->eligible(...)], 'starts_at')
-            ->with([$hotel ? 'packages.rates' : 'departures' => $matching ?? $this->catalog->future(...)])
-            ->when($hotel, fn (Builder $query) => $query->with('amenities'))
-            ->orderBy('next_date')->orderBy($hotel ? 'name' : 'title')->orderBy('id');
-    }
-
-    private function months(bool $hotel, ?string $selected): Collection
-    {
-        $dates = $hotel ? HotelRate::query() : Departure::query();
-        $this->catalog->eligible($dates);
-        $months = $dates->whereHas($hotel ? 'hotelPackage.hotel' : 'trip', fn (Builder $offer) => $offer->where('status', 'published'))
-            ->selectRaw('substr(starts_at, 1, 7) as month')->distinct()->pluck('month');
-        if ($selected !== null) {
-            $months->push($selected);
+        if ($hotel) {
+            return $query->with('amenities')->orderBy('name')->orderBy('id');
         }
 
-        return $months->unique()->sort()->mapWithKeys(fn (string $month) => [$month => $this->monthLabel($month)]);
+        return $query->withMin(['departures as next_date' => $matching ?? $this->catalog->eligible(...)], 'starts_at')
+            ->with(['departures' => $matching ?? $this->catalog->future(...)])
+            ->orderBy('next_date')->orderBy('title')->orderBy('id');
     }
 
     private function monthLabel(string $month): string
@@ -180,7 +200,7 @@ class CatalogListing
                     'q' => $item,
                     'country' => $countryChoices->get($item, $item),
                     'month' => $this->monthLabel($item),
-                    'max_price' => 'Do '.CatalogPresentation::money($item).($filters['type'] === 'hotel' ? '/noć' : ' po osobi'),
+                    'max_price' => 'Do '.CatalogPresentation::money($item).' po osobi',
                     'transport' => CatalogPresentation::TRANSPORT[$item],
                     default => $labels->where('kind', $kind)->firstWhere('slug', $item)?->name ?? $item,
                 };

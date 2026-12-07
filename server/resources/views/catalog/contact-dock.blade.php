@@ -21,8 +21,8 @@
                 <img class="contact-dock-logo" src="{{ asset('images/brand/viber-chat.svg') }}" alt="" width="38" height="38"><span>Otvorite Viber razgovor</span>
             </a>
         @endif
-        <a class="contact-dock-link is-phone" href="tel:+38762102006" aria-label="Nazovite agenciju: 062 102 006">
-            <span class="contact-dock-icon">@include('catalog.icon', ['name' => 'phone'])</span><span>062 102 006</span>
+        <a class="contact-dock-link is-phone" href="tel:{{ config('contact.business_number') }}" aria-label="Nazovite agenciju: {{ config('contact.business_display') }}">
+            <span class="contact-dock-icon">@include('catalog.icon', ['name' => 'phone'])</span><span>{{ config('contact.business_display') }}</span>
         </a>
     </div>
 </details>

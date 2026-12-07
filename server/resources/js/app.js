@@ -101,7 +101,7 @@ function enhanceSurface(root = document) {
         if (image.complete && image.naturalWidth === 0) showPlaceholder();
         else image.addEventListener('error', showPlaceholder, { once: true });
     });
-    root.querySelectorAll('[data-hotel-options], [data-trip-options]').forEach((group) => {
+    root.querySelectorAll('[data-trip-options]').forEach((group) => {
         const buttons = [...group.querySelectorAll('[role="radio"]:not(:disabled)')];
         const selected = buttons.find((button) => button.getAttribute('aria-checked') === 'true') || buttons[0];
         buttons.forEach((button) => { button.tabIndex = button === selected ? 0 : -1; });
@@ -147,7 +147,7 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
     if (resultsStatus) resultsStatus.textContent = '';
     const position = { left: window.scrollX, top: window.scrollY };
     const initialFocus = document.activeElement;
-    const listScroll = current.querySelector('.hotel-available-options, [data-departure-list]')?.scrollTop || 0;
+    const listScroll = current.querySelector('[data-departure-list]')?.scrollTop || 0;
     current.setAttribute('aria-busy', 'true');
     if (scrollToCatalog) current.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth' });
     try {
@@ -161,16 +161,21 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
         const restoreFilterFocus = !detail && current.contains(active);
         const restoreRecoveryFocus = restoreFilterFocus && active.closest('.catalog-recovery');
         const navigationFocusId = !detail && active.closest('.category-navigation') ? active.id : null;
-        const disclosure = replacement.querySelector('[data-filter-disclosure]');
-        if (disclosure && current.querySelector('[data-filter-disclosure]')?.open) disclosure.open = true;
         current.querySelector('.offer-gallery-dialog[open]')?.close();
         current.replaceWith(replacement);
         if (!detail) {
             if (!reducedMotion()) replacement.querySelector('#catalog-results')?.classList.add('catalog-results-updated');
             const incomingNavigation = page.querySelector('.category-navigation');
             const navigation = document.querySelector('.category-navigation');
-            if (navigation && incomingNavigation) navigation.innerHTML = incomingNavigation.innerHTML;
-            else if (navigation) navigation.remove();
+            if (navigation && incomingNavigation) {
+                const scrollLeft = navigation.querySelector('.category-navigation-links').scrollLeft;
+                navigation.innerHTML = incomingNavigation.innerHTML;
+                navigation.querySelector('.category-navigation-links').scrollLeft = scrollLeft;
+            } else if (incomingNavigation) {
+                document.querySelector('.header').after(incomingNavigation);
+            } else if (navigation) {
+                navigation.remove();
+            }
             if (navigationFocusId && !scrollToCatalog) document.getElementById(navigationFocusId)?.focus({ preventScroll: true });
         }
         // The dock carries the selected offer's WhatsApp and Viber text; take the new page's version.
@@ -183,8 +188,8 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
         if (historyUpdate) history[replace ? 'replaceState' : 'pushState']({ catalogNavigation: true }, '', response.redirected ? response.url : url);
         renderedPage = pageKey();
         enhanceSurface(replacement);
-        const list = replacement.querySelector('.hotel-available-options, [data-departure-list]');
-        if (list && (focusTerm?.startsWith('hotel-rate-') || list.matches('[data-departure-list]'))) list.scrollTop = listScroll;
+        const list = replacement.querySelector('[data-departure-list]');
+        if (list) list.scrollTop = listScroll;
         if (restoreFilterFocus && !restoreRecoveryFocus) {
             const target = (active.id && document.getElementById(active.id)) || replacement.querySelector('.catalog-chip, .catalog-types [aria-current]');
             target?.focus({ preventScroll: true });
@@ -192,7 +197,7 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
         let detailFocus;
         if (focusTerm) {
             detailFocus = replacement.querySelector(`[data-term-id="${CSS.escape(focusTerm)}"]:not(:disabled)`)
-                || replacement.querySelector('#hotel-date-heading, [data-trip-options] [role="radio"][aria-checked="true"]');
+                || replacement.querySelector('[data-trip-options] [role="radio"][aria-checked="true"]');
             detailFocus?.focus({ preventScroll: true });
             if (list && detailFocus && list.contains(detailFocus)) {
                 const top = detailFocus.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
@@ -206,9 +211,6 @@ async function navigateCatalog(url, { detail = false, replace = false, historyUp
             replacement.focus({ preventScroll: true });
         } else {
             window.scrollTo({ ...position, behavior: 'instant' });
-        }
-        if (replacement.matches('[data-hotel-detail]')) {
-            detailFocus?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
         }
         if (restoreRecoveryFocus) {
             const results = replacement.querySelector('#catalog-results');
@@ -248,6 +250,7 @@ document.addEventListener('click', (event) => {
         }
         if (link.hasAttribute('data-offer-type') && link.dataset.offerType !== params.get('type')) {
             params.set('type', link.dataset.offerType);
+            params.delete('month');
             params.delete('max_price');
             params.delete('transport');
             params.delete('amenities[]');
@@ -268,7 +271,7 @@ document.addEventListener('submit', (event) => {
     }
 });
 document.addEventListener('change', (event) => {
-    if (!event.target.matches('[data-catalog-filters] select, [data-catalog-filters] input[name="max_price"], [data-catalog-filters] input[type="checkbox"]')) return;
+    if (!event.target.matches('[data-catalog-filters] select')) return;
     clearTimeout(searchTimer);
     navigateCatalog(searchUrl(event.target.form), { filterControl: event.target });
 });
@@ -280,7 +283,7 @@ document.addEventListener('input', (event) => {
     searchTimer = setTimeout(() => navigateCatalog(searchUrl(form), { replace: true }), 300);
 });
 document.addEventListener('keydown', (event) => {
-    const group = event.target.closest('[data-hotel-options], [data-trip-options]');
+    const group = event.target.closest('[data-trip-options]');
     if (!group || event.altKey || event.ctrlKey || event.metaKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     const buttons = [...group.querySelectorAll('[role="radio"]:not(:disabled)')];
@@ -297,10 +300,6 @@ window.addEventListener('popstate', () => {
     clearTimeout(searchTimer);
     if (document.querySelector('#ponude')) navigateCatalog(window.location.href, { historyUpdate: false });
     else window.location.reload();
-});
-
-document.addEventListener('change', (event) => {
-    if (event.target.matches('[data-hotel-auto-submit]')) event.target.form.requestSubmit();
 });
 
 enhanceInstagramConsent();

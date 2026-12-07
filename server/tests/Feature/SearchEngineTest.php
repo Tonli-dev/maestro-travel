@@ -163,7 +163,7 @@ class SearchEngineTest extends TestCase
         $this->assertSame('TravelAgency', $agency['@type']);
         $this->assertSame(route('home'), $agency['url']);
         $this->assertSame(asset('images/maestro-logo.png'), $agency['image']);
-        $this->assertSame('+38762102006', $agency['telephone']);
+        $this->assertSame('+38763994995', $agency['telephone']);
         $this->assertSame(['@type' => 'PostalAddress', 'streetAddress' => 'Treća ulica 44', 'addressLocality' => 'Orašje', 'postalCode' => '76270', 'addressCountry' => 'BA'], $agency['address']);
         $this->assertSame('08:00', $agency['openingHoursSpecification'][0]['opens']);
         $this->assertContains('https://www.facebook.com/p/Maestro-Travel-Ora%C5%A1je-61587651556455/', $agency['sameAs']);

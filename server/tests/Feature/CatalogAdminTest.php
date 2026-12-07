@@ -7,6 +7,7 @@ use App\Filament\Resources\Hotels\Pages\EditHotel;
 use App\Filament\Resources\Trips\Pages\CreateTrip;
 use App\Filament\Resources\Trips\Pages\EditTrip;
 use App\Models\Hotel;
+use App\Models\HotelPackage;
 use App\Models\Trip;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
@@ -56,25 +57,24 @@ class CatalogAdminTest extends TestCase
             ->assertFormSet(['departures.0.availability' => 'available']);
     }
 
-    public function test_creates_hotel_with_packages_and_rates(): void
+    public function test_creates_hotel_with_descriptions_and_ignores_submitted_packages(): void
     {
         $this->actingAs(User::factory()->active()->create());
 
         Livewire::test(CreateHotel::class)->fillForm([
             'name' => 'Ogledni hotel', 'destination' => 'Orašje',
-            'packages' => [
-                ['name' => 'Doručak', 'nights' => 3, 'price_basis' => 'person_package', 'rates' => [$this->rate()]],
-                ['name' => 'Polupansion', 'nights' => 3, 'price_basis' => 'room_package', 'rates' => [$this->rate(), [...$this->rate(), 'price' => null]]],
-            ],
+            'description' => 'Hotel uz šetnicu.',
+            'offer_description' => "Ljetni paketi.\n\n- Doručak\n- Polupansion",
+            'packages' => [['name' => 'Skriveni paket', 'price_basis' => 'room_package', 'rates' => [$this->rate()]]],
         ])->call('create')->assertHasNoFormErrors();
 
         $hotel = Hotel::sole();
         $this->assertSame('draft', $hotel->status);
         $this->assertSame('ogledni-hotel', $hotel->slug);
-        $this->assertCount(2, $hotel->packages);
-        $this->assertCount(2, $hotel->packages->last()->rates);
-        $this->assertNull($hotel->packages->last()->rates->last()->price);
-        $this->assertSame('room_package', $hotel->packages->last()->price_basis);
+        $this->assertSame('Hotel uz šetnicu.', $hotel->description);
+        $this->assertSame("Ljetni paketi.\n\n- Doručak\n- Polupansion", $hotel->offer_description);
+        $this->assertDatabaseCount('hotel_packages', 0);
+        $this->assertDatabaseCount('hotel_rates', 0);
     }
 
     #[TestWith(['ends_at', '2027-05-01'])]
@@ -94,18 +94,21 @@ class CatalogAdminTest extends TestCase
         $this->assertDatabaseCount('departures', 0);
     }
 
-    public function test_invalid_nested_hotel_rate_prevents_partial_writes(): void
+    public function test_editing_a_hotel_preserves_hidden_packages_and_rates(): void
     {
         $this->actingAs(User::factory()->active()->create());
+        $hotel = Hotel::factory()->create();
+        $package = HotelPackage::factory()->for($hotel)->hasRates(1)->create(['price_basis' => 'room_package']);
+        $rate = $package->rates->sole();
 
-        Livewire::test(CreateHotel::class)->fillForm([
-            'name' => 'Hotel', 'destination' => 'Orašje',
-            'packages' => [['name' => 'Paket', 'price_basis' => 'person_package', 'rates' => [[...$this->rate(), 'ends_at' => '2027-05-01']]]],
-        ])->call('create')->assertHasFormErrors(['packages.0.rates.0.ends_at']);
+        Livewire::test(EditHotel::class, ['record' => $hotel->id])
+            ->fillForm(['offer_description' => 'Ponuda na upit', 'packages' => []])
+            ->call('save')->assertHasNoFormErrors();
 
-        $this->assertDatabaseCount('hotels', 0);
-        $this->assertDatabaseCount('hotel_packages', 0);
-        $this->assertDatabaseCount('hotel_rates', 0);
+        $this->assertSame('Ponuda na upit', $hotel->fresh()->offer_description);
+        $this->assertSame('room_package', $hotel->packages()->sole()->price_basis);
+        $this->assertTrue($package->rates()->sole()->is($rate));
+        $this->assertSame($rate->price, $rate->fresh()->price);
     }
 
     public function test_another_employee_can_edit_the_same_trip(): void

@@ -60,7 +60,7 @@ class SeasonalCatalogTest extends TestCase
         $this->get(route('home', $hotels + ['amenities' => ['bazen', 'bazen', 'besplatan-parking']]))
             ->assertOk()->assertViewHas('offers', fn ($offers) => $offers->pluck('title')->all() === [$hotel->name])
             ->assertSee(route('home', ['type' => 'trip'] + $base).'#ponude')
-            ->assertSee('Ukloni filtar: Besplatan parking')->assertDontSee('id="catalog-transport"', false);
+            ->assertSee('Ukloni filtar: Besplatan parking')->assertSee('id="catalog-transport"', false)->assertSeeText('Vlastiti prijevoz');
         $this->get(route('home', $hotels + ['q' => 'nema rezultata', 'amenities' => ['bazen']]))
             ->assertOk()->assertSee('Trenutačno nema ponuda')->assertSee('Ukloni filtar: Bazen')->assertSee('Očisti filtre');
         $this->get(route('hotels.show', $hotel->slug))->assertSeeTextInOrder(['Sadržaji', 'Bazen', 'Besplatan parking', 'Privatna plaža'])
@@ -86,7 +86,7 @@ class SeasonalCatalogTest extends TestCase
         $this->get('/')->assertDontSee('Advent 2026');
         $published = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
         $published->labels()->attach($advent);
-        $this->get('/')->assertSeeInOrder(['id="catalog-search"', 'data-category="advent-2026"', 'id="catalog-more-filters"'], false);
+        $this->get('/')->assertSeeInOrder(['id="catalog-search"', 'data-category="advent-2026"', 'id="catalog-category"'], false);
         $this->get('/?type=hotel')->assertDontSee('data-category="advent-2026"', false)->assertSee('Advent 2026');
         $this->get('/?region=unknown')->assertSee('data-category="advent-2026"', false);
         $advent->update(['featured' => false]);
@@ -118,35 +118,109 @@ class SeasonalCatalogTest extends TestCase
         $this->assertMatchesRegularExpression('/aria-current="true"\s*>Samo hoteli<\/a>/', $filtered->getContent());
     }
 
-    public function test_featured_advent_category_has_seasonal_decoration_regardless_of_case_or_year(): void
+    public function test_featured_shortcuts_in_each_catalog_require_an_eligible_offer_in_that_catalog(): void
     {
+        $featured = Label::factory()->create(['featured' => true]);
+        $recommendation = Label::resolveName('category', 'Naša preporuka');
         $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
-        $advent = Label::factory()->create(['name' => 'Bečki ADVENT 2031', 'featured' => true]);
-        $other = Label::factory()->create(['name' => 'Zimski izleti', 'featured' => true]);
-        $trip->labels()->attach([$advent->id, $other->id]);
+        $trip->categories()->attach($featured);
+        $hotel = Hotel::factory()->create(['status' => 'published']);
+        $hotel->categories()->attach($featured);
+        $shortcut = 'id="shortcut-'.$featured->id.'"';
 
-        $dom = new \DOMDocument;
-        @$dom->loadHTML($this->get('/')->assertOk()->getContent());
-        $xpath = new \DOMXPath($dom);
-        $this->assertCount(1, $xpath->query('//a[@id="featured-category-'.$advent->id.'" and contains(concat(" ", normalize-space(@class), " "), " category-advent ")]'));
-        $this->assertCount(1, $xpath->query('//a[@id="shortcut-'.$advent->id.'" and contains(concat(" ", normalize-space(@class), " "), " category-advent ") and count(*[local-name()="svg"]) = 2]'));
-        $this->assertCount(2, $xpath->query('//a[@id="featured-category-'.$advent->id.'"]/*[@class="advent-ornament" and @aria-hidden="true"]'));
-        $this->assertCount(0, $xpath->query('//a[@id="featured-category-'.$other->id.'" and contains(@class, "category-advent")]'));
+        $this->get('/?type=trip')->assertSee($shortcut, false);
+        $this->get('/?type=hotel')->assertSee($shortcut, false);
+        $this->get('/?type=recommendations')->assertDontSee($shortcut, false);
+
+        $trip->categories()->attach($recommendation);
+        $this->get('/?type=recommendations')->assertSee($shortcut, false);
+        $trip->delete();
+        $this->get('/?type=recommendations')->assertDontSee($shortcut, false);
+        $this->get('/?type=hotel')->assertSee($shortcut, false);
+
+        $hotel->categories()->attach($recommendation);
+        $this->get('/?type=recommendations')->assertSee($shortcut, false);
+        $hotel->update(['status' => 'draft']);
+        foreach (['trip', 'hotel', 'recommendations'] as $type) {
+            $this->get('/?type='.$type)->assertDontSee($shortcut, false)
+                ->assertDontSee('id="featured-category-'.$featured->id.'"', false);
+        }
     }
 
-    public function test_featured_summer_category_has_decoration_regardless_of_case_or_year(): void
+    public function test_advent_and_summer_featured_links_use_plain_category_markup(): void
     {
         $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
-        $summer = Label::factory()->create(['name' => 'LJETOVANJE 2031', 'featured' => true]);
-        $other = Label::factory()->create(['name' => 'Zimski izleti', 'featured' => true]);
-        $trip->labels()->attach([$summer->id, $other->id]);
+        foreach (['Bečki ADVENT 2031', 'LJETOVANJE 2031'] as $name) {
+            $label = Label::factory()->create(['name' => $name, 'featured' => true]);
+            $trip->labels()->attach($label);
+        }
 
+        $response = $this->get('/')->assertOk()
+            ->assertDontSee('category-advent')->assertDontSee('category-summer')
+            ->assertDontSee('advent-ornament')->assertDontSee('summer-icon');
         $dom = new \DOMDocument;
-        @$dom->loadHTML($this->get('/')->assertOk()->getContent());
+        @$dom->loadHTML($response->getContent());
         $xpath = new \DOMXPath($dom);
-        $this->assertCount(1, $xpath->query('//a[@id="featured-category-'.$summer->id.'" and contains(concat(" ", normalize-space(@class), " "), " category-summer ")]'));
-        $this->assertCount(1, $xpath->query('//a[@id="shortcut-'.$summer->id.'" and contains(concat(" ", normalize-space(@class), " "), " category-summer ") and *[local-name()="svg"]]'));
-        $this->assertCount(0, $xpath->query('//a[@id="featured-category-'.$other->id.'" and contains(@class, "category-summer")]'));
+        $this->assertCount(2, $xpath->query('//a[starts-with(@id, "featured-category-") and not(*)]'));
+        $this->assertCount(2, $xpath->query('//a[starts-with(@id, "shortcut-") and not(*)]'));
+    }
+
+    public function test_summer_toolbar_link_filters_hotels_by_the_exact_assigned_category(): void
+    {
+        $summer = Label::resolveName('category', 'Ljetovanje', true);
+        $year = Label::resolveName('category', 'Ljetovanje 2027');
+        $hotel = Hotel::factory()->create(['status' => 'published']);
+        $hotel->labels()->attach([$summer->id, $year->id]);
+        Hotel::factory()->create(['status' => 'published'])->categories()->attach($year);
+        Trip::factory()->hasDepartures(1)->create(['status' => 'published'])->categories()->attach($summer);
+
+        $url = route('home', ['type' => 'hotel', 'category' => $summer->slug]).'#ponude';
+        $this->get('/')->assertSee(e($url).'">Ljetovanja</a>', false);
+        $this->get($url)->assertOk()->assertViewHas('offers', fn ($offers) => $offers->sole()['record']->is($hotel));
+    }
+
+    public function test_recommendations_use_the_shared_category_and_public_eligibility(): void
+    {
+        $url = route('home', ['type' => 'recommendations']).'#ponude';
+        $this->get('/')->assertSee(e($url).'">Naša preporuka</a>', false);
+        $this->get($url)->assertOk()->assertViewHas('offers', fn ($offers) => $offers->isEmpty());
+        $category = Label::resolveName('category', 'Naša preporuka');
+        $hotel = Hotel::factory()->create(['status' => 'published']);
+        $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+        $hotel->categories()->attach($category);
+        $trip->categories()->attach($category);
+        Hotel::factory()->create()->categories()->attach($category);
+        $deleted = Hotel::factory()->create(['status' => 'published']);
+        $deleted->categories()->attach($category);
+        $deleted->delete();
+        Trip::factory()->create(['status' => 'published'])->categories()->attach($category);
+
+        $otherHotel = Hotel::factory()->create(['status' => 'published']);
+        $otherTrip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+
+        $this->get($url)->assertOk()->assertSeeText('Naše preporuke')
+            ->assertViewHas('offers', fn ($offers) => $offers->pluck('title')->all() === [$hotel->name, $trip->title]);
+        $this->get('/?type=recommendations&q='.urlencode($hotel->name))
+            ->assertViewHas('offers', fn ($offers) => $offers->pluck('title')->all() === [$hotel->name]);
+        $this->get('/?type=hotel')->assertViewHas('offers', fn ($offers) => $offers->contains(fn ($offer) => $offer['record']->is($otherHotel)) && $offers->every(fn ($offer) => $offer['type'] === 'hotel'));
+        $this->get('/?type=trip')->assertViewHas('offers', fn ($offers) => $offers->contains(fn ($offer) => $offer['record']->is($otherTrip)) && $offers->every(fn ($offer) => $offer['type'] === 'trip'));
+
+        foreach ([$hotel, $trip] as $record) {
+            $route = $record instanceof Hotel ? 'hotels.show' : 'trips.show';
+            $this->get(route($route, [$record->slug, 'catalog' => ['type' => 'recommendations', 'page' => 1]]))
+                ->assertOk()->assertSee(e(route('home', ['type' => 'recommendations', 'page' => 1])).'#catalog-results', false);
+        }
+    }
+
+    public function test_recommendations_paginate_across_both_offer_types(): void
+    {
+        $category = Label::resolveName('category', 'Naša preporuka');
+        Hotel::factory()->count(12)->create(['status' => 'published'])->each(fn (Hotel $hotel) => $hotel->categories()->attach($category));
+        $trip = Trip::factory()->hasDepartures(1)->create(['status' => 'published']);
+        $trip->categories()->attach($category);
+
+        $this->get('/?type=recommendations')->assertViewHas('offers', fn ($offers) => $offers->total() === 13 && $offers->count() === 12);
+        $this->get('/?type=recommendations&page=2')->assertViewHas('offers', fn ($offers) => $offers->sole()['record']->is($trip));
     }
 
     public function test_featured_navigation_preserves_compatible_filters_and_offer_type(): void
@@ -171,11 +245,11 @@ class SeasonalCatalogTest extends TestCase
             $links[$link->textContent] = $query;
         }
         $expected = $filters;
-        unset($expected['page']);
+        unset($expected['page'], $expected['month'], $expected['max_price']);
         $this->assertEquals($expected, $links['Skijanje']);
         $expected['category'] = $hotelOnly->slug;
         $this->assertEquals($expected, $links['Smještaj']);
-        $this->assertEquals(['type' => 'trip', 'category' => $tripOnly->slug, 'q' => 'Alpe', 'country' => 'BA', 'month' => '2027-01'], $links['Izleti']);
+        $this->assertEquals(['type' => 'trip', 'category' => $tripOnly->slug, 'q' => 'Alpe', 'country' => 'BA'], $links['Izleti']);
 
         $tripFilters = ['type' => 'trip', 'category' => $both->slug, 'transport' => 'bus', 'max_price' => '150', 'month' => '2027-01'];
         $tripPage = $this->get(route('home', $tripFilters))->assertOk();
@@ -187,7 +261,7 @@ class SeasonalCatalogTest extends TestCase
             $links[$link->textContent] = $query;
         }
         $this->assertEquals($tripFilters, $links['Skijanje']);
-        $this->assertEquals(['type' => 'hotel', 'category' => $hotelOnly->slug, 'month' => '2027-01'], $links['Smještaj']);
+        $this->assertEquals(['type' => 'hotel', 'category' => $hotelOnly->slug], $links['Smještaj']);
     }
 
     public function test_admin_can_create_reuse_rename_and_remove_labels_without_crossing_groups(): void

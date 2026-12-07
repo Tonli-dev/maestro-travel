@@ -149,9 +149,7 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
  .header-inner{padding-top:14px;min-height:104px}
  .header-phone{font-size:14px}
  .header nav{margin:0;gap:12px}
- .header nav a{justify-content:center;flex:1;padding:10px 4px}
- .header nav a:first-child{justify-content:flex-start}
- .header nav a:last-child{justify-content:flex-end}
+ .header nav a{justify-content:center;padding:10px 4px}
  .destination-title{font-size:clamp(38px,10vw,62px)}
  .destination-body{padding-top:30px}
  .destination-actions{flex-wrap:wrap;gap:16px}
@@ -226,7 +224,6 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
  .booking dd{text-align:right}
 }
 @media(pointer:coarse){
- .hotel-gallery a{min-height:44px}
 }
 @media(hover:none){
  .trip-card:hover .card-image img{transform:none}
@@ -239,7 +236,7 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
     border-bottom: 1px solid var(--line);
 }
 .catalog-types, .catalog-shortcuts, .catalog-chips, .catalog-pages,
-.catalog-amenities > div, .offer-labels, .offer-labels ul {
+.offer-labels, .offer-labels ul {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -264,9 +261,8 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 }
 .catalog-search-form { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-start; }
 .catalog-search-actions { flex: 0 0 100%; }
-.catalog-secondary-filters { display: contents; }
 .catalog-search-form > .catalog-shortcuts { flex: 0 0 100%; }
-.catalog-filter-disclosure, .catalog-heading-compact { display: none; }
+.catalog-heading-compact { display: none; }
 .catalog-field {
     display: grid;
     gap: 6px;
@@ -296,10 +292,6 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 .catalog-search-box:focus-within { outline: 2px solid var(--navy); }
 .catalog-search-box input { min-width: 0; width: 100%; height: 100%; background: transparent; border: 0; font: inherit; }
 .catalog-search-box .icon { flex: none; width: 18px; }
-.catalog-amenities { flex: 0 0 100%; margin: 0; padding: 0; border: 0; min-width: 0; }
-.catalog-amenities legend { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
-.catalog-amenities label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
-.catalog-amenities input { width: 18px; height: 18px; flex: none; accent-color: var(--navy); }
 .catalog-chip {
     display: inline-flex;
     align-items: center;
@@ -339,8 +331,7 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 .trip-card-upcoming, .trip-lowest-price { padding: 2px 8px; border-radius: 4px; background: var(--yellow); color: var(--navy); font-size: 12px; font-weight: 600; }
 .hotel-card .card-copy { gap: 10px; }
 .hotel-card .card-copy h3 { min-height: 0; margin: 0; }
-.hotel-card-facts, .hotel-card-stay { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-.hotel-card-stay { display: grid; }
+.hotel-card-facts { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 
 @media (min-width: 721px) {
     #catalog-results .cards { grid-auto-rows: 1fr; }
@@ -360,21 +351,20 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 }
 
 @media (max-width: 720px) {
+    .catalog-types { gap: 0 clamp(10px, 3vw, 24px); }
+    .catalog-types a { font-size: clamp(15px, 4vw, 19px); white-space: nowrap; }
     .offers { padding-top: 24px; }
     .offers .section-top { margin-bottom: 12px; }
     .offers .section-top h2 { font-size: clamp(29px, 8vw, 36px); }
     .catalog-heading-wide { display: none; }
-    .catalog-heading-compact, .catalog-filter-disclosure { display: block; }
+    .catalog-heading-compact { display: block; }
     .catalog-tools { gap: 10px; padding-bottom: 12px; }
-    .catalog-search-form { display: grid; gap: 8px; }
-    .catalog-filter-disclosure summary { min-height: 44px; align-content: center; color: var(--navy); font-size: 15px; font-weight: 600; cursor: pointer; }
-    .catalog-filter-disclosure:not([open]) + .catalog-secondary-filters { display: none; }
-    .catalog-secondary-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .catalog-secondary-filters .catalog-amenities { grid-column: 1 / -1; }
+    .catalog-search-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .catalog-search-form > :is(.catalog-search-field, .catalog-shortcuts, .catalog-search-actions) { grid-column: 1 / -1; }
     .catalog-chip, .catalog-clear { min-height: 44px; }
     .catalog-result-count { margin-top: 12px; }
-    .offers .cards { padding-top: 12px; }
-    .offers .card-image { aspect-ratio: 1.6; }
+    :is(.offers, .recommendations) .cards { padding-top: 12px; }
+    :is(.offers, .recommendations) .card-image { aspect-ratio: 1.6; }
 }
 /* Branded image placeholder: "MAESTRO travel" on navy, scaled to the box it fills (cards, hero, detail photos, galleries). */
 .card-image-placeholder{display:grid;place-items:center;container-type:size;min-height:0;background:radial-gradient(120% 90% at 20% 0%,#2b4c86 0%,var(--navy) 55%,#16294f 100%);color:#fff;font-family:var(--sans);overflow:hidden}
@@ -400,90 +390,30 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 
 /* Featured category links remain available from every public page. */
 .category-navigation { background: var(--paper); border-block: 1px solid var(--line); }
-.category-navigation-inner {
+.category-navigation-links {
     display: flex;
-    align-items: baseline;
     gap: 24px;
-    margin-top: 8px;
-    margin-bottom: 8px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #8796ae transparent;
+    padding-block: 5px 7px;
 }
-.category-navigation-label { color: var(--muted); font-size: 13px; }
-.category-navigation-links { display: flex; flex-wrap: wrap; min-width: 0; gap: 8px 24px; }
 .category-navigation-links a {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     min-height: 44px;
-    max-width: 100%;
-    overflow-wrap: anywhere;
+    padding-inline: 3px;
+    white-space: nowrap;
     color: var(--navy);
     font-size: 14px;
     font-weight: 600;
-    position: relative;
-    text-decoration: none;
-    transition: transform .18s ease-out;
+    text-underline-offset: 6px;
 }
-.category-navigation-links a::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 6px;
-    left: 0;
-    height: 2px;
-    background: currentColor;
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform .15s ease;
-}
-.category-navigation-links a:is(:hover, :focus-visible, :active, [aria-current]) { text-decoration: none; }
-.category-navigation-links a:is(:hover, :focus-visible, :active, [aria-current])::after { transform: scaleX(1); }
-.category-navigation-links a:active::after { height: 3px; }
-:is(.category-navigation-links a, .catalog-shortcuts .filter).category-advent {
-    display: inline-flex;
-    align-items: center;
-    color: var(--navy);
-    font-size: 14px;
-    font-weight: 600;
-    margin-block: 4px;
-    padding: 0 16px;
-    gap: 5px;
-    min-height: 44px;
-    border: 1px solid #b58d48;
-    border-radius: 4px;
-    background-color: #fffaf0;
-    background-image:
-        radial-gradient(circle, #b23b36 3px, transparent 3.5px),
-        radial-gradient(circle, #47785a 3px, transparent 3.5px),
-        radial-gradient(circle, #b23b36 2px, transparent 2.5px),
-        radial-gradient(circle, #b58d48 2px, transparent 2.5px),
-        radial-gradient(circle, #47785a 2px, transparent 2.5px),
-        radial-gradient(circle, #b23b36 2px, transparent 2.5px),
-        radial-gradient(circle, #b58d48 2px, transparent 2.5px),
-        radial-gradient(circle, #47785a 2px, transparent 2.5px);
-    background-size: 8px 8px, 8px 8px, 27px 7px, 27px 7px, 27px 7px, 27px 7px, 27px 7px, 27px 7px;
-    background-position: left center, right center, 0 top, 9px top, 18px top, 0 bottom, 9px bottom, 18px bottom;
-    background-repeat: no-repeat, no-repeat, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x, repeat-x;
-}
-.category-advent .advent-ornament { width: 10px; height: 16px; flex: 0 0 auto; }
-.category-navigation-links a.category-advent::after { left: 16px; right: 16px; bottom: 9px; }
-:is(.category-navigation-links a, .catalog-shortcuts .filter).category-summer {
-    display: inline-flex;
-    align-items: center;
-    color: var(--navy);
-    font-size: 14px;
-    font-weight: 600;
-    margin-block: 4px;
-    min-height: 44px;
-    padding: 0 13px;
-    gap: 7px;
-    border: 1px solid #8dbbc0;
-    border-radius: 4px;
-    background: linear-gradient(115deg, #fff4d9, #f1f9f6 65%, #dcefed);
-}
-.category-summer .summer-icon { width: 30px; height: 27px; flex: 0 0 auto; }
-.category-navigation-links a.category-summer::after { left: 50px; right: 13px; bottom: 9px; }
-:is(.category-navigation-links a, .catalog-shortcuts .filter):is(.category-advent, .category-summer):is(:hover, [aria-current]) {
-    border-color: var(--navy);
-}
+.category-navigation-links a:first-child { padding-inline-start: 0; }
+.category-navigation-links a:focus-visible { outline-offset: -2px; }
+.category-navigation-links a:is(:focus-visible, [aria-current]) { text-decoration: underline 2px; }
+.category-navigation-links a:active { text-decoration: underline 3px; }
 .catalog-shortcuts .filter:is(:hover, :focus-visible, :active, [aria-current]) {
     text-decoration: underline;
     text-decoration-thickness: 2px;
@@ -491,13 +421,12 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 }
 .catalog-shortcuts .filter:active { text-decoration-thickness: 3px; }
 @media (any-hover: hover) and (prefers-reduced-motion: no-preference) {
-    :is(.category-navigation-links a, .catalog-shortcuts .filter):hover { transform: translateY(-2px) scale(1.06); }
+    .catalog-shortcuts .filter:hover { transform: translateY(-2px) scale(1.06); }
 }
 @media (prefers-reduced-motion: no-preference) {
-    :is(.category-navigation-links a, .catalog-shortcuts .filter):active { transform: scale(.96); }
+    .catalog-shortcuts .filter:active { transform: scale(.96); }
 }
 @media (max-width: 720px) {
-    .category-navigation-inner { gap: 12px; }
     .category-navigation-links { column-gap: 16px; }
 }
 
@@ -516,3 +445,33 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
  .destination-card-copy>small{font-size:12px;margin-bottom:4px}
  .destination-card-price{font-size:12px;margin-top:5px}
 }
+
+.brand-caption {
+    display: block;
+    width: fit-content;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--navy);
+}
+.brand:hover { text-decoration: none; }
+.header nav a { white-space: nowrap; }
+@media (max-width: 720px) {
+    .header nav { gap: clamp(5px, 2vw, 14px); font-size: clamp(12px, 3.4vw, 14px); }
+    .header nav a { padding-inline: 0; }
+    .destination-background.card-image-placeholder .placeholder-mark { font-size: clamp(20px, 5.7vw, 34px); }
+}
+.destination-hero:has(.destination-background.card-image-placeholder.is-active) .destination-shade {
+    background: linear-gradient(90deg, #071a2baf 0%, #071a2b63 43%, transparent 80%),
+        linear-gradient(0deg, #071a2b76, transparent 70%);
+}
+.destination-card:has(> .card-image-placeholder)::after {
+    background: linear-gradient(0deg, #071b2edb 0%, #071b2eba 35%, transparent 76%);
+}
+.recommendations {
+    padding-block: clamp(24px, 5vw, 64px);
+    border-top: 1px solid var(--line);
+}
+.recommendations h2 { margin: 0 0 8px; }
+.recommendations .cards > p { grid-column: 1 / -1; margin: 0; color: var(--muted); }

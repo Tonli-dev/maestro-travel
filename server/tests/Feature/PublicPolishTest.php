@@ -65,7 +65,8 @@ class PublicPolishTest extends TestCase
 
         foreach (['/', route('trips.show', $trip->slug)] as $url) {
             $this->get($url)->assertOk()
-                ->assertSee('<a href="#kontakt">Kontakt</a>', false)->assertSee('id="kontakt"', false)
+                ->assertSeeText('Turistička agencija')->assertSee('id="kontakt"', false)
+                ->assertSeeTextInOrder(['Hoteli', 'Putovanja', 'Ljetovanja', 'Naša preporuka'])
                 ->assertSee(route('home', ['type' => 'hotel']).'#ponude">Hoteli</a>', false)
                 ->assertSee('contact-whatsapp', false)
                 ->assertSee('href="https://www.facebook.com/profile.php?id=61587651556455"', false)
@@ -93,7 +94,7 @@ class PublicPolishTest extends TestCase
 
     public function test_gallery_preserves_cover_and_thumbnail_links_for_trips_and_hotels(): void
     {
-        $images = ['gallery/cover.jpg', 'gallery/room.jpg'];
+        $images = array_map(fn (int $number): string => 'gallery/photo-'.$number.'.jpg', range(1, 12));
         $trip = Trip::factory()->create(['status' => 'published', 'images' => $images]);
         $hotel = Hotel::factory()->create(['status' => 'published', 'images' => $images]);
 
@@ -103,7 +104,8 @@ class PublicPolishTest extends TestCase
             @$document->loadHTML($response->getContent());
             $xpath = new DOMXPath($document);
             $links = $xpath->query('//a[@data-gallery-photo and @target="_blank"]');
-            $this->assertCount(2, $links);
+            $this->assertCount(12, $links);
+            $this->assertCount(11, $xpath->query('//div[@class="offer-thumbnails"]/a[@data-gallery-photo]'));
             foreach ($images as $index => $image) {
                 $this->assertStringEndsWith('/storage/'.$image, $links->item($index)->getAttribute('href'));
             }
@@ -121,7 +123,7 @@ class PublicPolishTest extends TestCase
                 ->assertDontSeeText('Zalijepite podatke ponude u razgovor')
                 ->assertDontSeeText('Podaci ponude za Viber')
                 ->assertDontSee('data-viber-launch', false)
-                ->assertSee('href="tel:+38762102006"', false);
+                ->assertSee('href="tel:+38763994995"', false);
 
             $document = new DOMDocument;
             @$document->loadHTML($response->getContent());
@@ -133,7 +135,7 @@ class PublicPolishTest extends TestCase
 
         config(['contact.whatsapp_number' => null, 'contact.viber_number' => null]);
         $this->get('/')->assertOk()->assertSee('data-contact-dock', false)
-            ->assertDontSee('wa.me', false)->assertDontSee('viber://', false)->assertSee('href="tel:+38762102006"', false);
+            ->assertDontSee('wa.me', false)->assertDontSee('viber://', false)->assertSee('href="tel:+38763994995"', false);
     }
 
     public function test_viber_chat_link_from_env_replaces_the_number_link_and_official_marks_are_used(): void
@@ -144,7 +146,7 @@ class PublicPolishTest extends TestCase
 
         $this->get(route('trips.show', $trip->slug))->assertOk()
             ->assertSee('class="btn catalog-chat-button catalog-viber-button" href="https://vb.me/maestro"', false)
-            ->assertSee('class="btn secondary catalog-call-button" href="tel:+38762102006"', false)
+            ->assertSee('class="btn secondary catalog-call-button" href="tel:+38763994995"', false)
             ->assertSee('href="https://vb.me/maestro" target="_blank"', false)->assertDontSee('viber://chat', false)
             ->assertSee('<span>Otvorite Viber razgovor</span>', false)
             ->assertSee('<span>Pošaljite upit na WhatsApp</span>', false)

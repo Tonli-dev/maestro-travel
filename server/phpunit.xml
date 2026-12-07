@@ -30,6 +30,9 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="WHATSAPP_NUMBER" value="" force="true"/>
+        <env name="CONTACT_PHONE" value="+38763994995" force="true"/>
+        <env name="CONTACT_PHONE_DISPLAY" value="063 994 995" force="true"/>
+        <env name="CONTACT_EMAIL" value="rezervacije@maestro.ba" force="true"/>
         <env name="VIBER_NUMBER" value="" force="true"/>
         <env name="VIBER_CHAT_URL" value="" force="true"/>
         <env name="SEO_INDEXABLE" value="false" force="true"/>

@@ -6,10 +6,12 @@ use App\Models\Departure;
 use App\Models\Hotel;
 use App\Models\HotelPackage;
 use App\Models\HotelRate;
+use App\Models\Label;
 use App\Models\Trip;
 use App\Models\TripProgram;
 use App\Support\CatalogListing;
 use App\Support\Destinations;
+use Filament\Notifications\Notification;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
@@ -32,6 +34,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Notification::configureUsing(fn (Notification $notification) => $notification->seconds(8));
+
+        View::composer('catalog.layout', function ($view): void {
+            $summerCategory = Label::where('kind', 'category')->where('name_key', Label::nameKey('Ljetovanje'))->value('slug');
+            $view->with('summerCategory', $summerCategory ?? 'ljetovanje');
+        });
+
         View::composer('catalog.category-navigation', function ($view): void {
             $view->with('navigationCategories', app(CatalogListing::class)->navigationCategories());
         });

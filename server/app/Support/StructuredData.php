@@ -21,8 +21,8 @@ class StructuredData
             'url' => route('home'),
             'logo' => asset('images/maestro-logo.png'),
             'image' => $image ?? asset('images/maestro-logo.png'),
-            'telephone' => $agency['telephone'],
-            'email' => $agency['email'],
+            'telephone' => config('contact.business_number'),
+            'email' => config('contact.email'),
             'address' => [
                 '@type' => 'PostalAddress',
                 'streetAddress' => $agency['street_address'],

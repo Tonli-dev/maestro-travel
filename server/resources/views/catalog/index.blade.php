@@ -4,9 +4,11 @@
     $shareImage = collect($seo['hotels'] ? [] : $featured)->concat($offers->getCollection())->map(fn (array $offer): ?string => $offer['images'][0] ?? null)->filter()->first();
     $structuredData = app(\App\Support\StructuredData::class);
 @endphp
-@if($seo['hotels'])
+@if($filters['type'] === 'recommendations')
+@section('title', 'Naše preporuke'.$pageSuffix.' — Maestro Travel')
+@elseif($seo['hotels'])
 @section('title', 'Hoteli i smještaj'.$pageSuffix.' — Maestro Travel')
-@section('description', 'Hotelske ponude agencije Maestro Travel iz Orašja: smještaj, paketi i cijene po terminima.')
+@section('description', 'Hotelske ponude agencije Maestro Travel iz Orašja: smještaj, fotografije i detalji ponuda.')
 @elseif($seo['page'] > 1)
 @section('title', 'Putovanja'.$pageSuffix.' — Maestro Travel')
 @endif
@@ -19,7 +21,7 @@
 @endpush
 @section('content')
 @if($featured->isNotEmpty())
-<section class="destination-hero" aria-label="Izdvojena putovanja" aria-roledescription="karusel" data-catalog-hero>
+<section class="container destination-hero" aria-label="Izdvojena putovanja" aria-roledescription="karusel" data-catalog-hero>
     <div class="destination-backgrounds" aria-hidden="true">
         @foreach($featured->values() as $index => $hero)
             @if(!empty($hero['images']))<img data-catalog-image class="destination-background {{ $index === 0 ? 'is-active' : '' }}" data-hero-background="{{ $index }}" src="{{ $hero['images'][0] }}" alt="" width="1800" height="1100" @if($index === 0) fetchpriority="high" @endif>@else<div class="destination-background card-image-placeholder {{ $index === 0 ? 'is-active' : '' }}" data-hero-background="{{ $index }}"><span class="placeholder-mark"><span>MAESTRO</span><span>travel</span></span></div>@endif
@@ -71,10 +73,16 @@
 <section class="container offers" id="ponude" tabindex="-1">
     <div class="section-top"><h2>
         <span class="catalog-heading-wide">Kamo vas vodi<br><em>sljedeće putovanje?</em></span>
-        <span class="catalog-heading-compact">{{ $filters['type'] === 'hotel' ? 'Hotelske ponude' : 'Ponude putovanja' }}</span>
+        <span class="catalog-heading-compact">{{ match ($filters['type']) { 'hotel' => 'Hotelske ponude', 'recommendations' => 'Naše preporuke', default => 'Ponude putovanja' } }}</span>
     </h2></div>
     @include('catalog.filters')
     @if($invalidFilters)<p class="notice" role="alert">Provjerite filtre i pokušajte ponovno.</p>@endif
+    @if($filterErrors->isNotEmpty())
+        <div class="notice" role="alert">
+            @foreach($filterErrors->all() as $error)<p>{{ $error }}</p>@endforeach
+            <a class="btn secondary" href="{{ route('home', $filters) }}#ponude">Ukloni neispravne filtre</a>
+        </div>
+    @endif
     <div id="catalog-results" role="region" aria-label="Rezultati pretrage" tabindex="-1">
         @if($filterErrors->isEmpty())
         @php
@@ -117,7 +125,7 @@
                             @endif
                         @endforeach
                         @unless(isset($filters['month']) || isset($filters['max_price']))
-                            <a class="btn secondary" data-catalog-filter href="{{ route('home', ['type' => $filters['type']]) }}#ponude">Prikaži {{ $filters['type'] === 'hotel' ? 'sve hotelske ponude' : 'sva putovanja' }}</a>
+                            <a class="btn secondary" data-catalog-filter href="{{ route('home', ['type' => $filters['type']]) }}#ponude">{{ match ($filters['type']) { 'hotel' => 'Prikaži sve hotelske ponude', 'recommendations' => 'Prikaži sve preporuke', default => 'Prikaži sva putovanja' } }}</a>
                         @endunless
                     </div>
                 @endif

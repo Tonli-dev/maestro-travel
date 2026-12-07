@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'slug', 'destination', 'country_id', 'address', 'stars', 'description', 'images', 'status'])]
+#[Fillable(['name', 'slug', 'destination', 'country_id', 'address', 'stars', 'description', 'offer_description', 'images', 'status'])]
 class Hotel extends Model
 {
     /** @use HasFactory<HotelFactory> */

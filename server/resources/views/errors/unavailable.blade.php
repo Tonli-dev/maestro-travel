@@ -16,7 +16,7 @@
         <p class="eyebrow">Maestro Travel · Orašje</p>
         <h1>{{ $heading }}</h1>
         <p>{{ $message }}</p>
-        <div class="actions"><a class="button" href="">Pokušajte ponovno</a><a class="button secondary" href="tel:+38762102006">Nazovite 062 102 006</a></div>
+        <div class="actions"><a class="button" href="">Pokušajte ponovno</a><a class="button secondary" href="tel:{{ config('contact.business_number') }}">Nazovite {{ config('contact.business_display') }}</a></div>
     </div></div></main>
     <footer class="footer"><div class="container">Maestro Travel · Orašje</div></footer>
 </div></body>

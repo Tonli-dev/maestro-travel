@@ -1,21 +1,11 @@
 @php
     $shareParameters = [$offer['record']->slug];
-    if ($offer['type'] === 'hotel') {
-        if ($activePackage) {
-            $shareParameters['package'] = $activePackage['record']->id;
-            if ($selected) {
-                $shareParameters['rate'] = $selected['id'];
-            } elseif ($month !== null) {
-                $shareParameters['month'] = $month;
-            }
-        }
-    } elseif ($selected) {
+    if ($selected ?? null) {
         $shareParameters['departure'] = $selected['id'];
     }
     $shareUrl = route($offer['type'] === 'hotel' ? 'hotels.show' : 'trips.show', $shareParameters);
     $shareText = $offer['title'];
-    if ($offer['type'] === 'hotel' && $activePackage) $shareText .= ' · '.$activePackage['record']->name;
-    if ($selected) $shareText .= ' · '.$selected['starts_at']->format('d.m.Y.').' – '.$selected['ends_at']->format('d.m.Y.');
+    if ($selected ?? null) $shareText .= ' · '.$selected['starts_at']->format('d.m.Y.').' – '.$selected['ends_at']->format('d.m.Y.');
 @endphp
 <div class="share-offer" data-share-offer data-share-title="{{ $offer['title'] }}" data-share-text="{{ $shareText }}" data-share-url="{{ $shareUrl }}">
     <button type="button" class="btn secondary share-offer-button" data-share-button hidden>

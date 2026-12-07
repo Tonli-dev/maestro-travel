@@ -48,7 +48,6 @@ class CatalogController extends Controller
             }
         }
         if ($filters['type'] === 'hotel') {
-            unset($filters['transport']);
             if (isset($filters['amenities'])) {
                 $known = Label::query()->where('kind', 'amenity')->whereIn('slug', $filters['amenities'])->pluck('slug')->all();
                 $filters['amenities'] = array_values(array_intersect(array_unique($filters['amenities']), $known));
@@ -60,14 +59,15 @@ class CatalogController extends Controller
             unset($filters['amenities']);
         }
 
-        $periodBudget = Validator::make($request->only('month', 'max_price'), $this->periodRules(), [
+        $periodInput = $filters['type'] === 'trip' ? $request->only('month', 'max_price') : [];
+        $periodBudget = Validator::make($periodInput, $this->periodRules(), [
             'month.*' => 'Odaberite mjesec u obliku GGGG-MM.',
             'max_price.*' => 'Unesite iznos od 0 do 99.999.999,99 KM s najviše dvije decimale.',
         ]);
         $filterErrors = $periodBudget->errors();
-        foreach (['month', 'max_price'] as $field) {
-            if ($request->filled($field) && ! $filterErrors->has($field)) {
-                $filters[$field] = str_replace(',', '.', $request->input($field));
+        foreach ($periodInput as $field => $value) {
+            if (filled($value) && ! $filterErrors->has($field)) {
+                $filters[$field] = str_replace(',', '.', $value);
             }
         }
 
@@ -77,7 +77,6 @@ class CatalogController extends Controller
             'seo' => $this->listingSeo($request, $filters['type'], $results['offers']),
             'invalidFilters' => $request->query('filter_error') === '1',
             'filterErrors' => $filterErrors,
-            'budgetInput' => is_string($request->input('max_price')) ? str_replace('.', ',', $request->input('max_price')) : '',
         ])->header('Cache-Control', 'public, no-cache, must-revalidate');
     }
 
@@ -94,7 +93,7 @@ class CatalogController extends Controller
     {
         abort_unless($hotel->status === 'published', 404);
 
-        return view('catalog.hotel', $hotels->detail($hotel, $request) + [
+        return view('catalog.hotel', $hotels->detail($hotel) + [
             'catalogContext' => $this->returnContext($request, 'hotel'),
         ]);
     }
@@ -111,8 +110,8 @@ class CatalogController extends Controller
         $onlyListingParameters = collect($request->query())->except(['type', 'page'])->isEmpty();
 
         return [
-            'canonical' => route('home', array_filter(['type' => $hotels ? 'hotel' : null, 'page' => $page > 1 ? $page : null])),
-            'indexable' => $onlyListingParameters && ! ($page > 1 && $offers->isEmpty()),
+            'canonical' => route('home', array_filter(['type' => $type === 'trip' ? null : $type, 'page' => $page > 1 ? $page : null])),
+            'indexable' => $type !== 'recommendations' && $onlyListingParameters && ! ($page > 1 && $offers->isEmpty()),
             'hotels' => $hotels,
             'page' => $page,
         ];
@@ -122,12 +121,11 @@ class CatalogController extends Controller
     private function returnContext(Request $request, string $type): array
     {
         $rules = $this->filterRules() + $this->periodRules();
-        unset($rules[$type === 'hotel' ? 'transport' : 'amenities']);
         if ($type === 'trip') {
-            unset($rules['amenities.*']);
+            unset($rules['amenities'], $rules['amenities.*']);
         }
 
-        $rules['type'] = ['required', Rule::in([$type])];
+        $rules['type'] = ['required', Rule::in([$type, 'recommendations'])];
         $rules['country'] = ['nullable', 'string', 'regex:/^[A-Z]{2}$/D', Rule::exists(Country::class, 'code')];
         $rules['page'] = ['sometimes', 'required', 'integer', 'min:1'];
         $fields = array_filter(array_keys($rules), fn (string $field): bool => ! str_contains($field, '.'));
@@ -142,6 +140,9 @@ class CatalogController extends Controller
         }
 
         $context = array_filter($validator->validated()['catalog'], fn ($value) => filled($value));
+        if ($type === 'hotel') {
+            unset($context['month'], $context['max_price']);
+        }
         if (isset($context['max_price'])) {
             $context['max_price'] = str_replace(',', '.', $context['max_price']);
         }
@@ -157,7 +158,7 @@ class CatalogController extends Controller
     {
         return [
             'q' => ['nullable', 'string', 'max:200'],
-            'type' => ['nullable', Rule::in(['trip', 'hotel'])],
+            'type' => ['nullable', Rule::in(['trip', 'hotel', 'recommendations'])],
             'transport' => ['nullable', Rule::in(array_keys(CatalogPresentation::TRANSPORT))],
             'category' => ['nullable', 'string', 'max:255'],
             'amenities' => ['nullable', 'array', 'list', 'max:'.self::MAX_AMENITIES],

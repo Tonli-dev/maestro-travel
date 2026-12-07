@@ -4,8 +4,6 @@ namespace App\Support;
 
 use App\Models\Departure;
 use App\Models\Hotel;
-use App\Models\HotelPackage;
-use App\Models\HotelRate;
 use App\Models\Trip;
 use App\Models\TripProgram;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +19,7 @@ class CatalogPresentation
 
     public const BASES = [
         'person_package' => 'po osobi / paket',
-        'room_package' => 'po sobi / paket',
+        'room_package' => 'paket',
         'person_night' => 'po osobi / noć',
         'room_night' => 'po sobi / noć',
     ];
@@ -46,15 +44,10 @@ class CatalogPresentation
     }
 
     /** @return array<string, mixed> */
-    public function offer(Trip|Hotel $record, bool $matched = false, array $context = [], bool $highlightUpcoming = false): array
+    public function offer(Trip $record, bool $matched = false, array $context = [], bool $highlightUpcoming = false): array
     {
-        $isHotel = $record instanceof Hotel;
-        $record->loadMissing($isHotel ? ['packages.rates' => $this->future(...)] : ['departures' => $this->future(...)]);
-        $options = $isHotel
-            ? $record->packages->flatMap(fn (HotelPackage $package): Collection => $package->rates->map(
-                fn (HotelRate $rate): array => $this->option($rate, $package->price_basis, $package),
-            ))
-            : $record->departures->map(fn (Departure $departure): array => $this->option($departure, 'person_package'));
+        $record->loadMissing(['departures' => $this->future(...)]);
+        $options = $record->departures->map($this->option(...));
         $options = $options->sort(fn (array $a, array $b): int => [$a['starts_at']->toDateString(), $a['id']]
             <=> [$b['starts_at']->toDateString(), $b['id']])->values();
         $selectable = $options->where('selectable', true)->values();
@@ -67,30 +60,19 @@ class CatalogPresentation
         )->values();
         $first = $selectable->first();
 
-        $upcomingLabel = $highlightUpcoming && ! $isHotel && $first !== null
+        $upcomingLabel = $highlightUpcoming && $first !== null
             ? $this->upcomingDepartureLabel($first['starts_at']->toDateString())
             : null;
-        $match = $matched ? ($isHotel ? $first : ($minima->first() ?? $first)) : null;
+        $match = $matched ? ($minima->first() ?? $first) : null;
         if ($upcomingLabel !== null) {
             $match = $first;
         }
         $display = $match ?? $first;
-        $parameters = [$record->slug];
-        if ($match !== null) {
-            $parameters += $isHotel ? ['package' => $match['package']->id, 'rate' => $match['id']] : ['departure' => $match['id']];
-        }
+        $parameters = $match !== null ? ['departure' => $match['id']] : [];
 
-        if ($context !== []) {
-            $parameters['catalog'] = $context;
-        }
-
-        return [
+        return $this->summary($record, $context, $parameters) + [
             'match' => $match,
-            'record' => $record, 'type' => $isHotel ? 'hotel' : 'trip',
-            'title' => $isHotel ? $record->name : $record->title,
-            'url' => route($isHotel ? 'hotels.show' : 'trips.show', $parameters),
-            'transport' => $isHotel ? null : (self::TRANSPORT[$record->transport] ?? null),
-            'images' => collect($record->images ?? [])->map(fn (string $path): string => Storage::disk('public')->url($path))->all(),
+            'transport' => self::TRANSPORT[$record->transport] ?? null,
             'options' => $options, 'selectable' => $selectable, 'minima' => $minima,
             'next_date' => $first ? $first['starts_at']->toDateString() : null,
             'upcoming_label' => $upcomingLabel,
@@ -99,6 +81,29 @@ class CatalogPresentation
             'date_label' => $match === null && $selectable->count() > 1
                 ? $selectable->count().' termina · od '.$first['starts_at']->format('d.m.Y.')
                 : ($display ? $display['starts_at']->format('d.m.Y.').' – '.$display['ends_at']->format('d.m.Y.') : null),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public function hotelOffer(Hotel $hotel, array $context = []): array
+    {
+        return $this->summary($hotel, $context) + ['transport' => self::TRANSPORT['own']];
+    }
+
+    /** @return array<string, mixed> */
+    private function summary(Trip|Hotel $record, array $context, array $parameters = []): array
+    {
+        $hotel = $record instanceof Hotel;
+        if ($context !== []) {
+            $parameters['catalog'] = $context;
+        }
+
+        return [
+            'record' => $record,
+            'type' => $hotel ? 'hotel' : 'trip',
+            'title' => $hotel ? $record->name : $record->title,
+            'url' => route($hotel ? 'hotels.show' : 'trips.show', [$record->slug] + $parameters),
+            'images' => collect($record->images ?? [])->map(fn (string $path): string => Storage::disk('public')->url($path))->all(),
         ];
     }
 
@@ -115,30 +120,22 @@ class CatalogPresentation
     }
 
     /** @return array<string, mixed> */
-    public function detail(Trip|Hotel $record, Request $request): array
+    public function detail(Trip $record, Request $request): array
     {
-        $isHotel = $record instanceof Hotel;
-        if (! $isHotel) {
-            $record->loadMissing(['departures' => function (Relation $query): void {
-                $this->future($query);
-                $query->with('program');
-            }]);
-        }
+        $record->loadMissing(['departures' => function (Relation $query): void {
+            $this->future($query);
+            $query->with('program');
+        }]);
         $offer = $this->offer($record);
-        $requested = $request->query($isHotel ? 'rate' : 'departure');
-        $package = $request->query('package');
-        $selectionRequested = $request->hasAny($isHotel ? ['package', 'rate'] : ['departure']);
-        $selected = $offer['selectable']->first(fn (array $option): bool => $this->matchesId($requested, $option['id'])
-            && (! $isHotel || $this->matchesId($package, $option['package']->id)));
-        $invalidSelection = $selectionRequested && $selected === null;
+        $requested = $request->query('departure');
+        $selected = $offer['selectable']->first(fn (array $option): bool => $this->matchesId($requested, $option['id']));
+        $invalidSelection = $request->has('departure') && $selected === null;
         $selected ??= $offer['selectable']->first();
-        $itinerary = $isHotel ? null : $this->itinerary($record, $selected);
+        $itinerary = $this->itinerary($record, $selected);
         $message = 'Pozdrav! Zanima me '.$offer['title'].'.';
         if ($selected !== null) {
             $message .= ' Termin: '.$selected['starts_at']->format('d.m.Y.').' – '.$selected['ends_at']->format('d.m.Y.');
-            if ($isHotel) {
-                $message .= ' Paket: '.$selected['package']->name.'.';
-            } elseif (filled($selected['departure_place'])) {
+            if (filled($selected['departure_place'])) {
                 $message .= ' Polazište: '.$selected['departure_place'].'.';
             }
             if (($itinerary['kind'] ?? null) === 'structured') {
@@ -209,21 +206,21 @@ class CatalogPresentation
     }
 
     /** @return array<string, mixed> */
-    private function option(Departure|HotelRate $rate, string $basis, ?HotelPackage $package = null): array
+    private function option(Departure $rate): array
     {
         $days = (int) $rate->starts_at->diffInDays($rate->ends_at) + 1;
         $sameMonth = $rate->starts_at->format('Y-m') === $rate->ends_at->format('Y-m');
         $sameYear = $rate->starts_at->year === $rate->ends_at->year;
 
         return [
-            'id' => $rate->id, 'model' => $rate, 'package' => $package,
+            'id' => $rate->id, 'model' => $rate,
             'starts_at' => $rate->starts_at, 'ends_at' => $rate->ends_at,
             'price' => $rate->price, 'price_label' => self::money($rate->price),
-            'basis' => $basis, 'basis_label' => $package ? (self::BASES[$basis] ?? $basis) : 'po osobi',
+            'basis' => 'person_package', 'basis_label' => 'po osobi',
             'availability' => $rate->availability,
             'availability_label' => self::AVAILABILITY[$rate->availability] ?? 'Nedostupno',
             'selectable' => in_array($rate->availability, ['available', 'on_request'], true),
-            'departure_place' => $rate instanceof Departure ? $rate->departure_place : null,
+            'departure_place' => $rate->departure_place,
             'duration_label' => $days.' '.($days % 10 === 1 && $days % 100 !== 11 ? 'dan' : 'dana'),
             'range_label' => $rate->starts_at->format($sameMonth ? 'd.' : ($sameYear ? 'd.m.' : 'd.m.Y.')).'–'.$rate->ends_at->format($sameYear ? 'd.m.' : 'd.m.Y.'),
         ];
