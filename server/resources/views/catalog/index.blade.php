@@ -21,7 +21,7 @@
 @endpush
 @section('content')
 @if($featured->isNotEmpty())
-<section class="container destination-hero" aria-label="Izdvojena putovanja" aria-roledescription="karusel" data-catalog-hero>
+<section class="container destination-hero" aria-label="Izdvojene ponude" aria-roledescription="karusel" data-catalog-hero>
     <div class="destination-backgrounds" aria-hidden="true">
         @foreach($featured->values() as $index => $hero)
             @if(!empty($hero['images']))<img data-catalog-image class="destination-background {{ $index === 0 ? 'is-active' : '' }}" data-hero-background="{{ $index }}" src="{{ $hero['images'][0] }}" alt="" width="1800" height="1100" @if($index === 0) fetchpriority="high" @endif>@else<div class="destination-background card-image-placeholder {{ $index === 0 ? 'is-active' : '' }}" data-hero-background="{{ $index }}"><span class="placeholder-mark"><span>MAESTRO</span><span>travel</span></span></div>@endif
@@ -30,16 +30,23 @@
     <div class="destination-shade" aria-hidden="true"></div>
     <div class="destination-inner">
         <h1 class="sr-only">Maestro Travel — putovanja i hoteli iz Orašja</h1>
-        <div class="destination-heading"><span class="destination-kicker">Izdvojena putovanja</span></div>
+        <div class="destination-heading"><span class="destination-kicker">Izdvojene ponude</span></div>
         <div class="destination-body">
             <div class="destination-panels">
             @foreach($featured->values() as $index => $hero)
-                <div class="destination-copy" data-hero-panel="{{ $index }}" @if($index !== 0) hidden @endif>
-                    <p class="destination-country">{{ $hero['record']->destination }} / {{ $hero['transport'] }}</p>
+                <div class="destination-copy {{ $hero['type'] === 'hotel' ? 'destination-copy-hotel' : '' }}" data-hero-panel="{{ $index }}" @if($index !== 0) hidden @endif>
+                    <p class="destination-country">{{ $hero['type'] === 'hotel' ? 'Hotel' : 'Putovanje' }} / {{ $hero['record']->destination }} @if($hero['type'] === 'trip' && $hero['transport']) / {{ $hero['transport'] }} @endif @if($hero['type'] === 'hotel' && $hero['record']->stars) · {{ str_repeat('★', $hero['record']->stars) }} @endif</p>
                     <h2 class="destination-title">{{ $hero['title'] }}</h2>
                     @if($hero['record']->description)<p class="destination-description">{{ \Illuminate\Support\Str::limit($hero['record']->description, 160) }}</p>@endif
+                    @if($hero['type'] === 'hotel')
+                        @php
+                            $amenities = $hero['record']->amenities;
+                        @endphp
+                        @if($amenities->isNotEmpty())<p class="destination-amenities">{{ $amenities->take(3)->pluck('name')->join(' · ') }} @if($amenities->count() > 3) · +{{ $amenities->count() - 3 }} @endif</p>@endif
+                    @else
                     <div class="destination-facts"><span>{{ $hero['date_label'] }}</span><span>{{ $hero['duration_label'] }}</span>@if($hero['departure_place'])<span>Polazak: {{ $hero['departure_place'] }}</span>@endif</div>
-                    <div class="destination-actions"><a class="btn yellow" href="{{ $hero['url'] }}">Termini i detalji @include('catalog.icon', ['name' => 'right'])</a><div class="destination-price">@if($hero['minima']->isNotEmpty())<small>Već od</small>@include('catalog.amount', ['amount' => $hero['minima']->first()['price']])@else<strong class="amount-on-request">Cijena na upit</strong>@endif</div></div>
+                    @endif
+                    <div class="destination-actions"><a class="btn yellow" href="{{ $hero['url'] }}">{{ $hero['type'] === 'hotel' ? 'Ponuda i detalji' : 'Termini i detalji' }} @include('catalog.icon', ['name' => 'right'])</a>@if($hero['type'] === 'trip')<div class="destination-price">@if($hero['minima']->isNotEmpty())<small>Već od</small>@include('catalog.amount', ['amount' => $hero['minima']->first()['price']])@else<strong class="amount-on-request">Cijena na upit</strong>@endif</div>@endif</div>
                 </div>
             @endforeach
             </div>
@@ -47,9 +54,9 @@
                 <p>JOŠ IZ PONUDE</p>
                 <div class="destination-cards">
                     @foreach($featured->values() as $index => $hero)
-                    <button class="destination-card" type="button" data-hero-select="{{ $index }}" aria-label="Izdvoji putovanje: {{ $hero['title'] }}" hidden>
+                    <button class="destination-card" type="button" data-hero-select="{{ $index }}" aria-label="Izdvoji {{ $hero['type'] === 'hotel' ? 'hotel' : 'putovanje' }}: {{ $hero['title'] }}" hidden>
                         @if(!empty($hero['images']))<img data-catalog-image src="{{ $hero['images'][0] }}" alt="" width="400" height="600" loading="lazy">@else @include('catalog.image-placeholder', ['label' => $hero['title']]) @endif
-                        <span class="destination-card-copy"><small>{{ $hero['record']->destination }}</small><strong>{{ $hero['title'] }}</strong><span class="destination-card-price">@if($hero['minima']->isNotEmpty())od @include('catalog.amount', ['amount' => $hero['minima']->first()['price']])@else Cijena na upit @endif</span><span class="destination-card-action">Prikaži ovdje @include('catalog.icon', ['name' => 'right'])</span></span>
+                        <span class="destination-card-copy"><small>{{ $hero['type'] === 'hotel' ? 'Hotel' : 'Putovanje' }} · {{ $hero['record']->destination }}</small><strong>{{ $hero['title'] }}</strong>@if($hero['type'] === 'trip')<span class="destination-card-price">@if($hero['minima']->isNotEmpty())od @include('catalog.amount', ['amount' => $hero['minima']->first()['price']])@else Cijena na upit @endif</span>@endif<span class="destination-card-action">Prikaži ovdje @include('catalog.icon', ['name' => 'right'])</span></span>
                     </button>
                     @endforeach
                 </div>
@@ -57,8 +64,8 @@
         </div>
         <div class="destination-bottom">
             <div class="destination-navigation" data-hero-controls hidden>
-                <button type="button" class="destination-arrow" data-hero-step="-1" aria-label="Prethodno izdvojeno putovanje">@include('catalog.icon', ['name' => 'left'])</button>
-                <button type="button" class="destination-arrow" data-hero-step="1" aria-label="Sljedeće izdvojeno putovanje">@include('catalog.icon', ['name' => 'right'])</button>
+                <button type="button" class="destination-arrow" data-hero-step="-1" aria-label="Prethodna izdvojena ponuda">@include('catalog.icon', ['name' => 'left'])</button>
+                <button type="button" class="destination-arrow" data-hero-step="1" aria-label="Sljedeća izdvojena ponuda">@include('catalog.icon', ['name' => 'right'])</button>
                 <span id="destination-counter" aria-hidden="true"><strong data-hero-counter>01</strong><span>/ {{ str_pad((string) $featured->count(), 2, '0', STR_PAD_LEFT) }}</span></span>
             </div>
             <a class="destination-all" href="#ponude">Sve ponude @include('catalog.icon', ['name' => 'right'])</a>

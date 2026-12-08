@@ -108,10 +108,14 @@ class CatalogListing
      */
     private function featured(): Collection
     {
-        $starred = $this->ordered($this->current(false)->where('is_featured', true), false)->get();
-        $trips = $starred->isNotEmpty() ? $starred : $this->ordered($this->current(false), false)->limit(3)->get();
+        $trips = $this->ordered($this->current(false)->where('is_featured', true), false)->get();
+        $hotels = $this->ordered($this->current(true)->where('is_featured', true), true)->get();
+        if ($trips->isEmpty() && $hotels->isEmpty()) {
+            $trips = $this->ordered($this->current(false), false)->limit(3)->get();
+        }
 
-        return $trips->map(fn (Trip $trip) => $this->catalog->offer($trip, matched: true));
+        return $trips->map(fn (Trip $trip) => $this->catalog->offer($trip, matched: true))
+            ->concat($hotels->map(fn (Hotel $hotel) => $this->catalog->hotelOffer($hotel)));
     }
 
     private function recommendedResults(array $filters): array

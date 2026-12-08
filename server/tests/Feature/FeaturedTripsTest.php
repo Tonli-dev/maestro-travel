@@ -2,9 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Resources\Hotels\Pages\EditHotel;
+use App\Filament\Resources\Hotels\Pages\ListHotels;
 use App\Filament\Resources\Trips\Pages\EditTrip;
 use App\Filament\Resources\Trips\Pages\ListTrips;
 use App\Models\Departure;
+use App\Models\Hotel;
+use App\Models\HotelPackage;
+use App\Models\Label;
 use App\Models\Trip;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -171,6 +176,51 @@ class FeaturedTripsTest extends TestCase
         $this->assertSame([], $visible);
         $this->assertStringContainsString('class="destination-navigation" data-hero-controls hidden', $html);
         $this->assertStringContainsString('href="#ponude">Sve ponude', $html);
+    }
+
+    public function test_hotel_star_filter_and_editing(): void
+    {
+        $this->actingAs(User::factory()->active()->create());
+        $hotel = Hotel::factory()->create(['status' => 'published']);
+        $other = Hotel::factory()->create(['status' => 'published']);
+        $draft = Hotel::factory()->create(['status' => 'draft']);
+        $list = Livewire::test(ListHotels::class);
+        $list->callTableColumnAction('is_featured', $hotel);
+        $this->assertTrue($hotel->fresh()->is_featured);
+        $list->filterTable('is_featured', true)->assertCanSeeTableRecords([$hotel])->assertCanNotSeeTableRecords([$other]);
+        Livewire::test(EditHotel::class, ['record' => $hotel->id])->fillForm(['name' => 'Promijenjeno'])->call('save')->assertHasNoFormErrors();
+        $this->assertTrue($hotel->fresh()->is_featured);
+        Livewire::test(ListHotels::class)->callTableColumnAction('is_featured', $hotel);
+        $this->assertFalse($hotel->fresh()->is_featured);
+        Livewire::test(ListHotels::class)->callTableColumnAction('is_featured', $draft);
+        $this->assertFalse($draft->fresh()->is_featured);
+        $hotel->update(['is_featured' => true]);
+        $hotel->update(['status' => 'archived']);
+        $this->assertFalse($hotel->fresh()->is_featured);
+    }
+
+    public function test_featured_hotels_join_trips_and_have_no_hero_price(): void
+    {
+        $trip = $this->trip(['is_featured' => true, 'title' => 'Putovanje'], '2027-06-01');
+        $hotel = Hotel::factory()->create(['status' => 'published', 'is_featured' => true, 'name' => 'Hotel More', 'stars' => 4, 'description' => 'Opis hotela uz more']);
+        HotelPackage::factory()->for($hotel)->hasRates(1, ['price' => '999.00'])->create();
+        foreach (['Bazen', 'Plaža', 'Doručak', 'Parking'] as $name) {
+            $hotel->labels()->attach(Label::resolveName('amenity', $name));
+        }
+        $deleted = Hotel::factory()->create(['status' => 'published', 'is_featured' => true]);
+        $deleted->delete();
+        $response = $this->get('/?type=hotel')->assertOk()
+            ->assertViewHas('featured', fn (Collection $featured): bool => $featured->pluck('title')->all() === [$trip->title, $hotel->name])
+            ->assertSeeText('Izdvojene ponude')->assertSeeText('Opis hotela uz more')->assertSee('★★★★')
+            ->assertSee('Ponuda i detalji')->assertSee(route('hotels.show', $hotel->slug))->assertSee('+1');
+        $html = $response->getContent();
+        preg_match('/<div class="destination-copy destination-copy-hotel" data-hero-panel="1".*?<\/div>\s*<\/div>/s', $html, $panel);
+        $this->assertNotEmpty($panel);
+        $this->assertStringNotContainsString('destination-price', $panel[0]);
+        $this->assertStringNotContainsString('999', $panel[0]);
+        $this->assertStringNotContainsString('Cijena na upit', $panel[0]);
+        $trip->delete();
+        $this->get('/')->assertViewHas('featured', fn (Collection $featured): bool => $featured->sole()['record']->is($hotel));
     }
 
     /** @param array<string, mixed> $attributes */

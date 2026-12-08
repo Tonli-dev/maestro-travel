@@ -384,7 +384,9 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 .destination-panels>.destination-copy[hidden]{visibility:hidden}
 .destination-actions{margin-top:auto}
 .destination-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-bottom:.06em}
+.destination-copy-hotel .destination-title{font-size:clamp(38px,4.5vw,64px);overflow-wrap:anywhere;-webkit-line-clamp:3}
 .destination-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.destination-amenities{font-size:14px;line-height:1.5;margin:0 0 20px;overflow-wrap:anywhere}
 .destination-facts span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .destination-card-price strong{font-weight:600}.destination-card-price strong span{font-size:inherit}
 
@@ -437,7 +439,7 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 @media(prefers-reduced-motion:reduce){.catalog-results-updated{animation:none}}
 
 /* Keep featured-card details legible over light photographs. */
-.destination-card:after{background:linear-gradient(0deg,rgba(7,27,46,.97) 0%,rgba(7,27,46,.88) 55%,rgba(7,27,46,.48) 100%)}
+.destination-card:after{background:linear-gradient(180deg,#071b2e00 0%,#071b2e5e 45%,#071b2ed9 100%)}
 @media (min-width:721px) and (max-width:900px){
  .destination-card{height:185px}
  .destination-card-copy{left:12px;right:12px;bottom:12px}
@@ -462,12 +464,19 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
     .header nav a { padding-inline: 0; }
     .destination-background.card-image-placeholder .placeholder-mark { font-size: clamp(20px, 5.7vw, 34px); }
 }
+.destination-shade {
+    background: linear-gradient(90deg, #071b2eb5 0%, #071b2e5e 45%, #071b2e00 100%),
+        linear-gradient(0deg, #071b2e80, transparent 70%);
+}
+@media (max-width: 720px) {
+    .destination-shade {
+        background: linear-gradient(90deg, #071b2eb5, #071b2e40),
+            linear-gradient(0deg, #071b2e99, #071b2e18);
+    }
+}
 .destination-hero:has(.destination-background.card-image-placeholder.is-active) .destination-shade {
     background: linear-gradient(90deg, #071a2baf 0%, #071a2b63 43%, transparent 80%),
         linear-gradient(0deg, #071a2b76, transparent 70%);
-}
-.destination-card:has(> .card-image-placeholder)::after {
-    background: linear-gradient(0deg, #071b2edb 0%, #071b2eba 35%, transparent 76%);
 }
 .recommendations {
     padding-block: clamp(24px, 5vw, 64px);

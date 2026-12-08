@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'slug', 'destination', 'country_id', 'address', 'stars', 'description', 'offer_description', 'images', 'status'])]
+#[Fillable(['name', 'slug', 'destination', 'country_id', 'address', 'stars', 'description', 'offer_description', 'images', 'status', 'is_featured'])]
 class Hotel extends Model
 {
     /** @use HasFactory<HotelFactory> */
@@ -26,6 +26,11 @@ class Hotel extends Model
                 $hotel->slug = CatalogSlug::generate($hotel, $hotel->name);
             }
         });
+        static::saving(function (Hotel $hotel): void {
+            if ($hotel->status !== 'published') {
+                $hotel->is_featured = false;
+            }
+        });
     }
 
     protected function casts(): array
@@ -33,7 +38,13 @@ class Hotel extends Model
         return [
             'images' => 'array',
             'stars' => 'integer',
+            'is_featured' => 'boolean',
         ];
+    }
+
+    public function canBeFeatured(): bool
+    {
+        return $this->status === 'published' && ! $this->trashed();
     }
 
     public function amenities(): BelongsToMany

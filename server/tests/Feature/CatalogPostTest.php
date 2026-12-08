@@ -41,7 +41,7 @@ class CatalogPostTest extends TestCase
 
         $this->get($url)->assertRedirect('/admin/login');
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
-        $this->actingAs(User::factory()->active()->create())->get($url)->assertOk()->assertSee('Izradi objavu');
+        $this->actingAs(User::factory()->active()->create())->get($url)->assertOk()->assertSee('Generiraj prompt');
 
         $offer->delete();
         Livewire::test($page, ['record' => $offer->id])->assertActionHidden('createPost');
@@ -107,11 +107,14 @@ class CatalogPostTest extends TestCase
             ->assertDontSee('Odaberi fotografski pristup');
 
         foreach ([
-            'promotion' => 'Istakni glavne podatke ponude.',
-            'last_minute' => 'Koristi kratke i izravne formulacije.',
-            'minimal' => 'Koristi sažet tekst.',
-        ] as $template => $instruction) {
-            $this->modal($component->set('mountedActions.0.data.template', $template))->assertSee($instruction);
+            'destination' => ['U prvi plan stavi destinaciju.', 'Mjesto i atmosfera su u prvom planu.'],
+            'promotion' => ['Istakni glavne podatke ponude.', 'Ističe glavne uvjete ponude'],
+            'last_minute' => ['Koristi kratke i izravne formulacije.', 'Za ponudu pred polazak ili kraj akcije.'],
+            'minimal' => ['Koristi sažet tekst.', 'Za jednostavnu objavu s malo teksta.'],
+        ] as $template => [$instruction, $description]) {
+            $this->modal($component->set('mountedActions.0.data.template', $template))
+                ->assertSee($instruction)
+                ->assertSee($description);
         }
 
         $component->set('mountedActions.0.data.output', 'image')
@@ -150,70 +153,67 @@ class CatalogPostTest extends TestCase
             ->assertDontSee('Kopiraj prompt');
     }
 
-    #[TestWith(['person_package', 'po osobi / paket'])]
-    #[TestWith(['room_package', 'paket'])]
-    #[TestWith(['person_night', 'po osobi / noć'])]
-    #[TestWith(['room_night', 'po sobi / noć'])]
-    public function test_hotel_prompt_uses_the_saved_package_price_basis(string $basis, string $label): void
+    public function test_hotel_prompt_uses_saved_descriptions_without_packages(): void
     {
         $this->actingAs(User::factory()->active()->create());
-        $package = HotelPackage::factory()->create([
-            'price_basis' => $basis,
-            'name' => 'Ljetni odmor',
-            'room_type' => 'Dvokrevetna',
-            'board' => null,
-            'notes' => 'Stara doplata 25 KM',
+        $hotel = Hotel::factory()->create([
+            'description' => "Hotel uz more\nSobe s pogledom <script>test</script>",
+            'offer_description' => "Ljetni paket od 1. do 5. srpnja\n420 KM po sobi",
         ]);
-        $rate = HotelRate::factory()->for($package)->create();
-        $onRequest = HotelRate::factory()->for($package)->create(['starts_at' => '2027-07-01', 'ends_at' => '2027-07-03', 'price' => null]);
-
-        $component = Livewire::test(EditHotel::class, ['record' => $package->hotel_id])->mountAction('createPost');
-        $this->modal($component->set('mountedActions.0.data.package', (string) $package->id))
-            ->assertSee("149,90 KM {$label}")
-            ->assertSee("Cijena na upit (osnova cijene: {$label})")
-            ->assertDontSee('Kopiraj prompt');
-        $this->modal($component->set('mountedActions.0.data.rate', (string) $rate->id))
-            ->assertSee('Predložak: Boravak u hotelu.')
-            ->assertSee('Paket: Ljetni odmor')
-            ->assertSee('Tip sobe: Dvokrevetna')
-            ->assertSee('Broj noćenja: 3')
-            ->assertDontSee('Usluga prehrane:')
-            ->assertDontSee('Stara doplata 25 KM')
-            ->assertSee("- 01.06.2027. – 04.06.2027. · 149,90 KM {$label} · Raspoloživost na upit");
-        $this->modal($component->set('mountedActions.0.data.rate', $onRequest->id))
-            ->assertSee("- 01.07.2027. – 03.07.2027. · Cijena na upit (osnova cijene: {$label})");
-    }
-
-    public function test_hotel_switch_clears_the_rate_and_scope_is_checked_on_the_server(): void
-    {
-        $this->actingAs(User::factory()->active()->create());
-        $hotel = Hotel::factory()->create();
-        $first = HotelPackage::factory()->for($hotel)->create();
-        $second = HotelPackage::factory()->for($hotel)->create();
-        $foreign = HotelPackage::factory()->create();
-        $rate = HotelRate::factory()->for($first)->create();
-        $secondRate = HotelRate::factory()->for($second)->create();
-        $soldOut = HotelRate::factory()->for($second)->create(['availability' => 'sold_out']);
 
         $component = Livewire::test(EditHotel::class, ['record' => $hotel->id])
-            ->mountAction('createPost')
-            ->set('mountedActions.0.data.package', $first->id);
-        $this->modal($component->set('mountedActions.0.data.rate', $rate->id))->assertSee('Kopiraj prompt');
-        $component->set('mountedActions.0.data.package', $second->id)->assertSet('mountedActions.0.data.rate', null);
-        $this->modal($component)->assertDontSee('Kopiraj prompt');
-        $this->modal($component->set('mountedActions.0.data.rate', $rate->id))
-            ->assertSee('Odabrani termin više nije dostupan.')
-            ->assertDontSee('Kopiraj prompt');
-        $this->modal($component->set('mountedActions.0.data.rate', $soldOut->id))->assertDontSee('Kopiraj prompt');
-        $this->modal($component->set('mountedActions.0.data.rate', $secondRate->id))->assertSee('Kopiraj prompt');
+            ->set('data.offer_description', 'Nespremljena ponuda')
+            ->mountAction('createPost');
 
-        $secondRate->delete();
+        $this->modal($component)->assertSee('Kopiraj prompt')
+            ->assertSee('Predložak: Boravak u hotelu.')
+            ->assertSee('Predstavlja hotel, pogodnosti boravka i pakete navedene u opisima.')
+            ->assertSee('Slika za više objava.')
+            ->assertSee("Opis hotela\nHotel uz more\nSobe s pogledom <script>test</script>")
+            ->assertDontSee('<script>test</script>', escape: false)
+            ->assertSee("Opis ponude\nLjetni paket od 1. do 5. srpnja\n420 KM po sobi")
+            ->assertDontSee('Nespremljena ponuda')
+            ->assertDontSee('Termin i cijena');
+
+        $this->modal($component->set('mountedActions.0.data.imageFormat', 'graphic'))
+            ->assertSee('Slika za jednu konkretnu ponudu')
+            ->assertSee('Istakni ključne podatke iz opisa ponude ili hotela.')
+            ->assertDontSee('Unesi odabrane datume');
+
         $this->modal($component->set('mountedActions.0.data.output', 'caption'))
-            ->assertSee('Odabrani paket nema nadolazećih termina za odabir.')
-            ->assertDontSee('Kopiraj prompt');
-        $this->modal($component->set('mountedActions.0.data.package', $foreign->id))
-            ->assertSee('Odabrani paket više nije dostupan.')
-            ->assertDontSee('Kopiraj prompt');
+            ->assertSee('Napiši samo opis objave')
+            ->assertSee('420 KM po sobi')
+            ->assertDontSee('Vrsta slike');
+    }
+
+    #[TestWith(['Hotel uz more', null])]
+    #[TestWith([null, 'Doručak uključen'])]
+    #[TestWith([null, '   '])]
+    public function test_hotel_prompt_omits_empty_sections_and_ignores_legacy_packages(?string $description, ?string $offerDescription): void
+    {
+        $this->actingAs(User::factory()->active()->create());
+        $hotel = Hotel::factory()->create([
+            'name' => 'Hotel Jadran',
+            'description' => $description,
+            'offer_description' => $offerDescription,
+        ]);
+        $package = HotelPackage::factory()->for($hotel)->create(['name' => 'Stari ljetni paket']);
+        HotelRate::factory()->for($package)->create(['price' => '149.90']);
+
+        $response = $this->modal(Livewire::test(EditHotel::class, ['record' => $hotel->id])->mountAction('createPost'))
+            ->assertSee('Kopiraj prompt')
+            ->assertSee('Hotel: Hotel Jadran')
+            ->assertDontSee('Stari ljetni paket')
+            ->assertDontSee('149,90 KM')
+            ->assertDontSee('Cijena na upit');
+
+        foreach (['Opis hotela' => $description, 'Opis ponude' => $offerDescription] as $label => $value) {
+            if (filled($value)) {
+                $response->assertSee($label."\n".$value);
+            } else {
+                $response->assertDontSee($label."\n");
+            }
+        }
     }
 
     private function modal(Testable $component): TestResponse

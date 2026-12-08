@@ -4,8 +4,6 @@ namespace App\Filament\Resources;
 
 use App\Models\Departure;
 use App\Models\Hotel;
-use App\Models\HotelPackage;
-use App\Models\HotelRate;
 use App\Models\Trip;
 use App\Support\CatalogPostPrompt;
 use App\Support\CatalogPresentation;
@@ -16,7 +14,6 @@ use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Support\Enums\GridDirection;
 use Filament\Support\Enums\Width;
@@ -27,7 +24,7 @@ class CatalogPostAction
     public static function make(): Action
     {
         return Action::make('createPost')
-            ->label('Izradi objavu')
+            ->label('Generiraj prompt')
             ->visible(fn (Trip|Hotel $record): bool => ! $record->trashed())
             ->modalDescription('Prompt koristi posljednje spremljene podatke ponude.')
             ->modalWidth(Width::ExtraLarge)
@@ -44,7 +41,7 @@ class CatalogPostAction
             app(CatalogPresentation::class)->future($query);
             $query->orderBy('starts_at')->orderBy('id');
         };
-        $offer = $record->fresh($record instanceof Trip ? ['departures' => $upcoming] : ['packages.rates' => $upcoming]);
+        $offer = $record->fresh($record instanceof Trip ? ['departures' => $upcoming] : []);
 
         if ($offer === null || $offer->trashed()) {
             return [Text::make('Ponuda više nije dostupna.')];
@@ -55,9 +52,10 @@ class CatalogPostAction
                 ->label('Predložak')
                 ->options(CatalogPostPrompt::templates($offer))
                 ->default($offer instanceof Trip ? 'destination' : 'hotel')
+                ->helperText(fn (Get $get): ?string => CatalogPostPrompt::templateDescription($get('template')))
                 ->selectablePlaceholder(false)
                 ->live(),
-            ...($offer instanceof Trip ? self::tripFields($offer) : self::hotelFields($offer)),
+            ...($offer instanceof Trip ? self::tripFields($offer) : []),
             Radio::make('output')
                 ->label('Sadržaj')
                 ->options(CatalogPostPrompt::OUTPUTS)
@@ -70,9 +68,11 @@ class CatalogPostAction
                 ->default('background')
                 ->selectablePlaceholder(false)
                 ->visible(fn (Get $get): bool => in_array($get('output'), ['image', 'both'], true))
-                ->helperText(fn (Get $get): ?string => $get('imageFormat') === 'graphic'
-                    ? 'Prije objave provjerite datume, cijene, jedinice i pravopis na grafici.'
-                    : null)
+                ->helperText(fn (Get $get): ?string => match ($get('imageFormat')) {
+                    'background' => 'Slika za više objava. Datumi, cijene i dostupnost idu samo u opis objave ako ga zatražite.',
+                    'graphic' => 'Slika za jednu konkretnu ponudu s ključnim podacima na samoj slici. Prije objave provjerite datume, cijene, jedinice i pravopis na grafici.',
+                    default => null,
+                })
                 ->live(),
             View::make('filament.catalog-post-preview')
                 ->viewData(fn (Get $get): array => self::preview($offer, $get)),
@@ -99,49 +99,16 @@ class CatalogPostAction
         ];
     }
 
-    /** @return array<Component> */
-    private static function hotelFields(Hotel $hotel): array
-    {
-        return [
-            Select::make('package')
-                ->label('Paket')
-                ->options($hotel->packages->pluck('name', 'id')->all())
-                ->placeholder('Odaberite paket')
-                ->visible($hotel->packages->isNotEmpty())
-                ->afterStateUpdated(fn (Set $set) => $set('rate', null))
-                ->live(),
-            Radio::make('rate')
-                ->label('Termin i cijena')
-                ->options(function (Get $get) use ($hotel): array {
-                    $package = self::package($hotel, $get('package'));
-
-                    return $package?->rates->mapWithKeys(fn (HotelRate $rate): array => [
-                        $rate->id => CatalogPostPrompt::optionLabel($rate, $package),
-                    ])->all() ?? [];
-                })
-                ->disableOptionWhen(function (string $value, Get $get) use ($hotel): bool {
-                    $package = self::package($hotel, $get('package'));
-
-                    return ! self::selectable($package?->rates->find($value));
-                })
-                ->extraAttributes(['class' => 'max-h-48 overflow-y-auto p-1'])
-                ->visible(fn (Get $get): bool => self::package($hotel, $get('package'))?->rates->isNotEmpty() ?? false)
-                ->live(),
-        ];
-    }
-
     /** @return array{prompt: ?string, message: ?string} */
     private static function preview(Trip|Hotel $offer, Get $get): array
     {
-        $invalidSelection = 'Odabrani termin više nije dostupan.';
-        $package = null;
-        $message = null;
         $options = collect();
 
         if ($offer instanceof Trip) {
+            $message = null;
             $eligible = $offer->departures->filter(self::selectable(...));
             $selection = $get('departures') ?? [];
-            $invalidDepartures = $invalidSelection.' Zatvorite prozor i ponovno odaberite termine.';
+            $invalidDepartures = 'Odabrani termin više nije dostupan. Zatvorite prozor i ponovno odaberite termine.';
             if ($eligible->isEmpty()) {
                 $message = 'Putovanje nema nadolazećih termina za odabir.';
             } elseif (! is_array($selection) || ! array_is_list($selection)) {
@@ -153,28 +120,9 @@ class CatalogPostAction
                     $message = $invalidDepartures;
                 }
             }
-        } else {
-            $packageId = $get('package');
-            $package = self::package($offer, $packageId);
-            if ($offer->packages->isEmpty()) {
-                $message = 'Hotel nema spremljenih paketa.';
-            } elseif ($package === null && filled($packageId)) {
-                $message = 'Odabrani paket više nije dostupan. Odaberite paket ponovno.';
-            } elseif ($package !== null) {
-                $rateId = $get('rate');
-                $rate = $package->rates->find(self::id($rateId));
-                if (! $package->rates->contains(self::selectable(...))) {
-                    $message = 'Odabrani paket nema nadolazećih termina za odabir.';
-                } elseif (self::selectable($rate)) {
-                    $options = collect([$rate]);
-                } elseif (filled($rateId)) {
-                    $message = $invalidSelection.' Odaberite termin ponovno.';
-                }
+            if ($message !== null || $options->isEmpty()) {
+                return ['prompt' => null, 'message' => $message];
             }
-        }
-
-        if ($message !== null || $options->isEmpty()) {
-            return ['prompt' => null, 'message' => $message];
         }
 
         $template = $get('template');
@@ -187,14 +135,9 @@ class CatalogPostAction
         }
 
         return [
-            'prompt' => CatalogPostPrompt::build($offer, $template, $output, $imageFormat, $options, $package),
+            'prompt' => CatalogPostPrompt::build($offer, $template, $output, $imageFormat, $options),
             'message' => null,
         ];
-    }
-
-    private static function package(Hotel $hotel, mixed $id): ?HotelPackage
-    {
-        return $hotel->packages->find(self::id($id));
     }
 
     private static function id(mixed $value): ?string
@@ -202,7 +145,7 @@ class CatalogPostAction
         return (is_int($value) || is_string($value)) && ctype_digit((string) $value) ? (string) $value : null;
     }
 
-    private static function selectable(Departure|HotelRate|null $option): bool
+    private static function selectable(?Departure $option): bool
     {
         return in_array($option?->availability, ['available', 'on_request'], true);
     }

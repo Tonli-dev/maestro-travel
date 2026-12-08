@@ -338,7 +338,7 @@ class SeasonalCatalogTest extends TestCase
         $this->assertFalse($amenity->fresh()->featured);
     }
 
-    public function test_pagination_keeps_filters_and_trip_listing_does_not_query_hotel_inventory(): void
+    public function test_pagination_keeps_filters_without_querying_legacy_hotel_rates(): void
     {
         $country = Country::where('code', 'BA')->sole();
         Trip::factory()->count(14)->hasDepartures(1)->create(['status' => 'published', 'destination' => 'Orašje'])
@@ -350,7 +350,8 @@ class SeasonalCatalogTest extends TestCase
             return $offers->count() === 12 && $offers->total() === 14;
         });
         $listingQueries = collect(DB::getQueryLog())->pluck('query')->reject(fn ($sql) => str_contains($sql, 'has_current_trips'));
-        $this->assertStringNotContainsString('hotel', $listingQueries->implode(' '));
+        $this->assertStringNotContainsString('hotel_rates', $listingQueries->implode(' '));
+        $this->assertStringNotContainsString('hotel_packages', $listingQueries->implode(' '));
         DB::disableQueryLog();
         $this->get('/?country=BA&q=orasje&page=2')->assertViewHas('offers', fn ($offers) => $offers->count() === 2);
     }
