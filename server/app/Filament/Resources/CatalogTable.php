@@ -60,7 +60,7 @@ class CatalogTable
             ->toggleable(isToggledHiddenByDefault: true);
     }
 
-    /** Edit stays one click away; preview, public link, delete and restore sit behind the ⋮ menu. */
+    /** Edit stays one click away; public link, delete and restore sit behind the ⋮ menu. */
     public static function recordActions(): array
     {
         return [

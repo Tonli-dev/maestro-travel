@@ -38,6 +38,18 @@ return [
             'report' => false,
         ],
 
+        'trip-programs' => [
+            'driver' => 'local',
+            'root' => storage_path('app/trip-programs'),
+            'visibility' => 'private',
+        ],
+
+        'hotel-offers' => [
+            'driver' => 'local',
+            'root' => storage_path('app/hotel-offers'),
+            'visibility' => 'private',
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

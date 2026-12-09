@@ -11,11 +11,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['title', 'slug', 'destination', 'transport', 'description', 'program', 'included', 'excluded', 'images', 'status', 'is_featured'])]
+#[Fillable(['title', 'slug', 'destination', 'transport', 'description', 'program', 'program_pdf', 'included', 'excluded', 'images', 'status', 'is_featured'])]
 class Trip extends Model
 {
     /** @use HasFactory<TripFactory> */
-    use HasCatalogLabels, HasFactory, SoftDeletes;
+    use HasCatalogLabels, HasCatalogPdf, HasFactory, SoftDeletes;
+
+    public const PDF_COLUMN = 'program_pdf';
+
+    public const PDF_DISK = 'trip-programs';
 
     protected static function booted(): void
     {

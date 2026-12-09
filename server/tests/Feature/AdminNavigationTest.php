@@ -47,7 +47,7 @@ class AdminNavigationTest extends TestCase
         $page = Livewire::test(EditTrip::class, ['record' => $trip->id])
             ->assertSeeText('01.06.2027. – 03.06.2027. · 3 dana · 499,00 KM · Raspoloživo · Orašje · Istanbul — 3 dana')
             ->assertSeeText('01.09.2027. – 03.09.2027. · 3 dana · Cijena na upit · Na upit')
-            ->assertSeeInOrder(['Osnovni podaci', 'Termini', 'Programi putovanja', 'Opis i uključeno', 'Fotografije']);
+            ->assertSeeInOrder(['Osnovni podaci', 'Termini', 'Opis i uključeno', 'Fotografije', 'Program u PDF-u', 'Pisani program']);
 
         $this->assertSame(['record-'.$early->id, 'record-'.$late->id], array_keys($page->get('data.departures')));
     }
@@ -109,7 +109,7 @@ class AdminNavigationTest extends TestCase
 
         $list = Livewire::test(ListTrips::class)
             ->assertTableActionVisible('edit', $trip)
-            ->assertTableActionVisible('previewSaved', $trip)->assertTableActionVisible('openPublic', $trip)
+            ->assertTableActionVisible('openPublic', $trip)->assertDontSee('Pregled spremljene ponude')
             ->assertTableActionVisible('delete', $trip);
 
         $this->assertTrue($list->instance()->getTable()->getColumn('updated_at')->isToggledHiddenByDefault());

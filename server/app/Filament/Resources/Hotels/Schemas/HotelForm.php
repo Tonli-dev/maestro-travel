@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Hotels\Schemas;
 
 use App\Filament\Resources\CatalogFields;
+use App\Models\Hotel;
 use App\Support\CatalogPresentation;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -63,6 +64,10 @@ class HotelForm
             Section::make('Fotografije')->schema([
                 CatalogFields::images('hotels'),
             ])->collapsible()->columnSpanFull(),
+            Section::make('Ponuda u PDF-u')->schema([
+                CatalogFields::pdf(Hotel::class, 'PDF ponude', 'Hotelska ponuda.pdf', 'admin.preview.hotels.offer-pdf')
+                    ->helperText('PDF do 20 MB. Posjetitelji ga mogu otvoriti u sekciji Ponuda.'),
+            ])->columnSpanFull(),
         ]);
     }
 

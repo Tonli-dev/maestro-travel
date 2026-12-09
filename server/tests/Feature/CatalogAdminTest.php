@@ -16,6 +16,7 @@ use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -143,7 +144,7 @@ class CatalogAdminTest extends TestCase
 
         Livewire::test(CreateTrip::class)->fillForm([
             'title' => 'Putovanje', 'destination' => 'Istanbul',
-            'images' => [UploadedFile::fake()->image('cover.jpg')],
+            'images' => [UploadedFile::fake()->image('cover.jpg')->size(20480)],
         ])->call('create')->assertHasNoFormErrors();
 
         $trip = Trip::sole();
@@ -163,6 +164,21 @@ class CatalogAdminTest extends TestCase
 
         $this->assertDatabaseCount('trips', 0);
         $this->assertEmpty(Storage::disk('public')->allFiles());
+    }
+
+    public function test_temporary_upload_accepts_twenty_megabytes_per_file(): void
+    {
+        Storage::fake('tmp-for-tests');
+        $this->actingAs(User::factory()->active()->create());
+        $uploadUrl = URL::temporarySignedRoute('livewire.upload-file', now()->addMinutes(5), absolute: false);
+
+        $this->withHeader('Accept', 'application/json')->post($uploadUrl, [
+            'files' => [UploadedFile::fake()->create('program.pdf', 20480, 'application/pdf')],
+        ])->assertOk()->assertJsonCount(1, 'paths');
+
+        $this->post($uploadUrl, [
+            'files' => [UploadedFile::fake()->image('cover.jpg')->size(20481)],
+        ])->assertUnprocessable()->assertJsonValidationErrors('files.0');
     }
 
     #[TestWith([CreateTrip::class, Trip::class, 'title'])]

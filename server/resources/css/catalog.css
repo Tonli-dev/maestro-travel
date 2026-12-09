@@ -24,6 +24,8 @@ input::placeholder{color:var(--muted);opacity:1}
 .destination-title,.card-copy h3,.detail h1{overflow-wrap:anywhere}
 .destination-card{background:#193147}
 .destination-price .amount-on-request{font-size:26px;white-space:normal}
+.catalog-pdf-link{margin-bottom:20px}
+.catalog-pdf-link p{font-size:13px;color:var(--muted);margin:8px 0 0}
 .catalog-prices{display:grid;gap:12px;font-variant-numeric:tabular-nums}
 .catalog-prices .price-person,.catalog-prices .availability-note{display:block}
 .catalog-prices .availability-note{font-size:12px;color:var(--muted);margin-top:4px}
@@ -386,6 +388,7 @@ a.filter{display:inline-flex;align-items:center;justify-content:center;text-deco
 .destination-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;padding-bottom:.06em}
 .destination-copy-hotel .destination-title{font-size:clamp(38px,4.5vw,64px);overflow-wrap:anywhere;-webkit-line-clamp:3}
 .destination-description{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+:is(.destination-title, .destination-card-copy > strong, .card-copy h3, .detail-head h1, .hotel-heading h1) { font-weight: 400; }
 .destination-amenities{font-size:14px;line-height:1.5;margin:0 0 20px;overflow-wrap:anywhere}
 .destination-facts span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .destination-card-price strong{font-weight:600}.destination-card-price strong span{font-size:inherit}

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\CatalogFields;
 use App\Models\InstagramPost;
 use BackedEnum;
 use Closure;
@@ -85,7 +86,7 @@ class InstagramPosts extends Page
                                 ->schema([
                                     FileUpload::make('image')->label('Vlastita fotografija')
                                         ->disk('public')->directory('instagram')->visibility('public')
-                                        ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(4096)
+                                        ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(CatalogFields::MAX_UPLOAD_SIZE_KB)
                                         ->imagePreviewHeight('140')
                                         /*
                                          * This page edits a list, not one record, so Filament cannot trace a saved path to a record.
@@ -93,7 +94,7 @@ class InstagramPosts extends Page
                                          */
                                         ->preventFilePathTampering(allowFilePathUsing: fn (string $file, Get $get): bool => filled($get('id'))
                                             && InstagramPost::query()->whereKey($get('id'))->where('image', $file)->exists())
-                                        ->helperText('JPG, PNG ili WebP, do 4 MB.'),
+                                        ->helperText('JPG, PNG ili WebP, do 20 MB.'),
                                     TextInput::make('title')->label('Naslov kartice')->maxLength(120)
                                         ->helperText('Kratko, npr. „Opatija i Festival čokolade“.'),
                                     Textarea::make('description')->label('Kratki opis')->rows(2)->maxLength(300),

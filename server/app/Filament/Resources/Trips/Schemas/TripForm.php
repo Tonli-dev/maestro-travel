@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Trips\Schemas;
 
 use App\Filament\Resources\CatalogFields;
+use App\Models\Trip;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component;
 
 /**
- * Trip editor, grouped in the order employees usually work: basics, dates, programs, texts, photos.
+ * Trip editor, grouped in the order employees usually work: basics, dates, texts, photos, programs.
  * Departures are saved before programs so one save can move departures off a removed program.
  */
 class TripForm
@@ -49,21 +50,25 @@ class TripForm
                         ->defaultItems(0)->addActionLabel('Dodaj termin')
                         ->reorderable(false)->cloneable()->collapsible()->collapsed(CatalogFields::collapseSavedItems()),
                 ])->columnSpanFull(),
-            Section::make('Programi putovanja')
-                ->description('Program po danima. Jedno putovanje može imati više verzija, npr. 3 i 5 dana.')
-                ->schema([
-                    TripProgramFields::programs(),
-                ])->collapsible()->columnSpanFull(),
             Section::make('Opis i uključeno')->schema([
                 Textarea::make('description')->label('Opis')->rows(3)->maxLength(10000)->columnSpanFull(),
                 Textarea::make('included')->label('Uključeno u cijenu')->maxLength(10000),
                 Textarea::make('excluded')->label('Doplate i dodatni troškovi')->maxLength(10000),
-                Textarea::make('program')->label('Prijelazni program (slobodan tekst)')->rows(6)->maxLength(30000)->columnSpanFull()
-                    ->helperText('Prikazuje se za termine bez odabranog programa i kada nema aktualnih termina. Za program po danima koristite odjeljak Programi putovanja.'),
             ])->columns(2)->collapsible()->columnSpanFull(),
             Section::make('Fotografije')->schema([
                 CatalogFields::images('trips'),
             ])->collapsible()->columnSpanFull(),
+            Section::make('Program putovanja')->schema([
+                CatalogFields::pdf(Trip::class, 'Program u PDF-u', 'Program putovanja.pdf', 'admin.preview.trips.program-pdf')
+                    ->helperText('PDF do 20 MB. Isti program vrijedi za sve termine ovog putovanja.'),
+                Section::make('Pisani program')
+                    ->description('Program po danima može imati više verzija za različite termine.')
+                    ->schema([
+                        TripProgramFields::programs(),
+                        Textarea::make('program')->label('Prijelazni program (slobodan tekst)')->rows(6)->maxLength(30000)
+                            ->helperText('Prikazuje se za termine bez odabranog programa i kada nema aktualnih termina.'),
+                    ])->collapsed(),
+            ])->columnSpanFull(),
         ]);
     }
 

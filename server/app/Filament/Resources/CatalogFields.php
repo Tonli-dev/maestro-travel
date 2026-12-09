@@ -3,7 +3,9 @@
 namespace App\Filament\Resources;
 
 use App\Models\Country;
+use App\Models\Hotel;
 use App\Models\Label;
+use App\Models\Trip;
 use App\Support\CatalogPresentation;
 use App\Support\Destinations;
 use Closure;
@@ -25,6 +27,8 @@ use Throwable;
 
 class CatalogFields
 {
+    public const MAX_UPLOAD_SIZE_KB = 20 * 1024;
+
     public const STATUSES = ['draft' => 'Nacrt', 'published' => 'Objavljeno', 'archived' => 'Arhivirano'];
 
     public const AVAILABILITY = ['on_request' => 'Na upit', 'available' => 'Raspoloživo', 'sold_out' => 'Popunjeno'];
@@ -33,6 +37,28 @@ class CatalogFields
     {
         return Select::make('status')->label('Status')->options(self::STATUSES)->default('draft')->required()
             ->helperText('Spremanje sa statusom Objavljeno odmah mijenja javnu ponudu. Pregled prikazuje samo posljednje spremljene podatke.');
+    }
+
+    /** @param class-string<Trip|Hotel> $model */
+    public static function pdf(string $model, string $label, string $filename, string $previewRoute): FileUpload
+    {
+        return FileUpload::make($model::PDF_COLUMN)->label($label)
+            ->disk($model::PDF_DISK)->visibility('private')
+            ->acceptedFileTypes(['application/pdf'])->maxFiles(1)->maxSize(self::MAX_UPLOAD_SIZE_KB)
+            ->preventFilePathTampering()
+            ->getUploadedFileUsing(function (string $file, Trip|Hotel|null $record) use ($model, $filename, $previewRoute): ?array {
+                $path = $record?->getAttribute($model::PDF_COLUMN) === $file ? $record->pdfFile() : null;
+                if ($path === null) {
+                    return null;
+                }
+
+                return [
+                    'name' => $filename,
+                    'size' => filesize($path),
+                    'type' => 'application/pdf',
+                    'url' => route($previewRoute, $record),
+                ];
+            });
     }
 
     /**
@@ -100,9 +126,9 @@ class CatalogFields
         return FileUpload::make('images')->label('Fotografije')
             ->disk('public')->directory($directory)->visibility('public')
             ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
-            ->multiple()->reorderable()->maxFiles(12)->maxSize(4096)
+            ->multiple()->reorderable()->maxFiles(12)->maxSize(self::MAX_UPLOAD_SIZE_KB)
             ->preventFilePathTampering()->columnSpanFull()
-            ->helperText('Prva fotografija je naslovna. JPG, PNG ili WebP; do 4 MB po slici.');
+            ->helperText('Prva fotografija je naslovna. JPG, PNG ili WebP, do 20 MB po slici.');
     }
 
     /**

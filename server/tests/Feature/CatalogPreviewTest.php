@@ -99,11 +99,12 @@ class CatalogPreviewTest extends TestCase
         Notification::assertNotified('Ponuda je spremljena');
         $this->assertSame(8000, Notification::make()->getDuration());
         $this->assertSame(8000, CatalogAdminActions::notification($trip)->getDuration());
+        $this->assertStringNotContainsString('previewSaved', json_encode(CatalogAdminActions::notification($trip)->toArray(), JSON_THROW_ON_ERROR));
         $this->assertCount(2, $trip->departures);
         $this->get(CatalogAdminActions::previewUrl($trip))->assertOk()->assertSeeText('249,90 KM');
         $this->get(CatalogAdminActions::publicUrl($trip))->assertNotFound();
         Livewire::test(EditTrip::class, ['record' => $trip->id])
-            ->assertActionVisible('previewSaved')->assertActionHidden('openPublic')
+            ->assertDontSee('Pregled spremljene ponude')->assertActionHidden('openPublic')
             ->fillForm(['status' => 'published'])->call('save')->assertHasNoFormErrors()
             ->assertActionVisible('openPublic');
         $this->get(CatalogAdminActions::publicUrl($trip))->assertOk()->assertSeeText('249,90 KM');
@@ -113,7 +114,7 @@ class CatalogPreviewTest extends TestCase
         $this->get(CatalogAdminActions::publicUrl($trip))->assertOk()->assertSeeText('319,99 KM')->assertDontSeeText('249,90 KM');
         $trip->refresh();
         $this->assertSame('319.99', $trip->departures->sole()->price);
-        $this->get('/admin/trips')->assertOk()->assertSee(CatalogAdminActions::previewUrl($trip), false)->assertSee(CatalogAdminActions::publicUrl($trip), false);
+        $this->get('/admin/trips')->assertOk()->assertDontSee(CatalogAdminActions::previewUrl($trip), false)->assertSee(CatalogAdminActions::publicUrl($trip), false);
     }
 
     public function test_hotel_can_be_created_previewed_published_and_updated_with_descriptions(): void
@@ -135,7 +136,7 @@ class CatalogPreviewTest extends TestCase
             ->fillForm(['offer_description' => 'Paket s polupansionom.'])->call('save')->assertHasNoFormErrors();
         $this->get(CatalogAdminActions::publicUrl($hotel))->assertOk()
             ->assertSeeText('Hotel na moru.')->assertSeeText('Paket s polupansionom.')->assertDontSeeText('Paket s doručkom.');
-        $this->get('/admin/hotels')->assertOk()->assertSee(CatalogAdminActions::previewUrl($hotel), false)->assertSee(CatalogAdminActions::publicUrl($hotel), false);
+        $this->get('/admin/hotels')->assertOk()->assertDontSee(CatalogAdminActions::previewUrl($hotel), false)->assertSee(CatalogAdminActions::publicUrl($hotel), false);
     }
 
     public function test_unsaved_form_changes_do_not_change_preview_and_invalid_save_has_no_success_notification(): void

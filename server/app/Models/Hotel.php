@@ -13,11 +13,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['name', 'slug', 'destination', 'country_id', 'address', 'stars', 'description', 'offer_description', 'images', 'status', 'is_featured'])]
+#[Fillable(['name', 'slug', 'destination', 'country_id', 'address', 'stars', 'description', 'offer_description', 'offer_pdf', 'images', 'status', 'is_featured'])]
 class Hotel extends Model
 {
     /** @use HasFactory<HotelFactory> */
-    use HasCatalogLabels, HasFactory, SoftDeletes;
+    use HasCatalogLabels, HasCatalogPdf, HasFactory, SoftDeletes;
+
+    public const PDF_COLUMN = 'offer_pdf';
+
+    public const PDF_DISK = 'hotel-offers';
 
     protected static function booted(): void
     {

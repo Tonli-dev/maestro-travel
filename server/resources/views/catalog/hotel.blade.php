@@ -6,6 +6,9 @@
 @php
     $record = $offer['record'];
     $amenities = $record->amenities->sortBy('name');
+    $offerPdfUrl = $record->pdfFile() === null
+        ? null
+        : ($preview ? route('admin.preview.hotels.offer-pdf', $record) : route('hotels.offer-pdf', $record->slug));
 @endphp
 @if($preview)
 <aside class="preview-banner" aria-label="Privatni pregled">
@@ -41,7 +44,7 @@
                 </div>
             @endif
         </div>
-        @if(filled($record->description) || filled($record->offer_description))
+        @if(filled($record->description) || filled($record->offer_description) || $offerPdfUrl)
             <div class="hotel-offer-content">
                 @if(filled($record->description))
                     <section class="hotel-about" aria-labelledby="hotel-about-heading">
@@ -49,17 +52,22 @@
                         <div class="hotel-text">{{ $record->description }}</div>
                     </section>
                 @endif
-                @if(filled($record->offer_description))
+                @if(filled($record->offer_description) || $offerPdfUrl)
                     <section id="ponuda" aria-labelledby="hotel-offer-heading">
                         <h2 id="hotel-offer-heading">Ponuda</h2>
-                        <div class="hotel-text">{{ $record->offer_description }}</div>
+                        @if($offerPdfUrl)
+                            @include('catalog.pdf-link', ['url' => $offerPdfUrl, 'label' => 'Pogledaj cijelu ponudu (PDF)'])
+                        @endif
+                        @if(filled($record->offer_description))
+                            <div class="hotel-text">{{ $record->offer_description }}</div>
+                        @endif
                     </section>
                 @endif
             </div>
         @endif
         <aside class="hotel-inquiry" id="upit" aria-labelledby="hotel-inquiry-heading">
             <h2 id="hotel-inquiry-heading">Vaš upit</h2>
-            @if(blank($record->offer_description))
+            @if(blank($record->offer_description) && $offerPdfUrl === null)
                 <p>Za aktualne hotelske ponude javite se agenciji.</p>
             @endif
             <div class="catalog-contact">

@@ -5,6 +5,10 @@
 @section('content')
 @php
     $record = $offer['record'];
+    $programPdfUrl = $record->pdfFile() === null
+        ? null
+        : ($preview ? route('admin.preview.trips.program-pdf', $record) : route('trips.program-pdf', $record->slug));
+    $showItinerary = $itinerary && ($programPdfUrl === null || in_array($itinerary['kind'], ['structured', 'legacy'], true));
     $chooseDeparture = $offer['selectable']->count() > 1;
     $minimum = $offer['minima']->first();
     $comparePrices = $offer['selectable']->whereNotNull('price')->pluck('price')->unique()->count() > 1;
@@ -61,10 +65,10 @@
     </header>
     <div class="trip-introduction">
         @include('catalog.offer-gallery', ['galleryType' => 'trip'])
-        @if($record->description || $itinerary)
+        @if($record->description || $itinerary || $programPdfUrl)
             <section class="trip-context" @if($record->description) aria-labelledby="trip-about-heading" @else aria-label="Poveznice za putovanje" @endif>
                 @if($record->description)<h2 id="trip-about-heading">O putovanju</h2><p class="trip-description">{{ $record->description }}</p>@endif
-                @if($itinerary)<a class="text-link" href="#program">Program putovanja @include('catalog.icon', ['name' => 'right'])</a>@endif
+                @if($itinerary || $programPdfUrl)<a class="text-link" href="#program">Program putovanja @include('catalog.icon', ['name' => 'right'])</a>@endif
             </section>
         @endif
     </div>
@@ -118,30 +122,35 @@
         @endunless
     </div>
     <p class="sr-only" id="term-selection-status" role="status" aria-live="polite" aria-atomic="true"></p>
-    @if($itinerary || $record->included || $record->excluded)
+    @if($itinerary || $programPdfUrl || $record->included || $record->excluded)
     <div class="trip-program" id="program">
-        @if($itinerary)
-        <section class="trip-itinerary" aria-labelledby="trip-program-heading" data-itinerary="{{ $itinerary['kind'] }}">
-            <h2 id="trip-program-heading">Vaše putovanje, dan po dan.</h2>
-            @switch($itinerary['kind'])
-                @case('structured')
-                    <p class="trip-program-variant">{{ $itinerary['name'] }} · {{ $itinerary['day_label'] }}</p>
-                    @foreach($itinerary['days'] as $day)
-                        <article class="itinerary"><h3>{{ $loop->iteration }}. dan · {{ $day['title'] }}</h3>@if(trim($day['description']) !== '')<p>{{ $day['description'] }}</p>@endif</article>
-                    @endforeach
-                    @break
-                @case('legacy')
-                    @foreach(preg_split('/\R/u', $itinerary['text'], -1, PREG_SPLIT_NO_EMPTY) as $line)
-                        @php($parts = explode('|', $line, 2))
-                        <article class="itinerary">@if(count($parts) === 2)<h3>{{ $loop->iteration }}. {{ $parts[0] }}</h3><p>{{ $parts[1] }}</p>@else<p>{{ $line }}</p>@endif</article>
-                    @endforeach
-                    @break
-                @case('missing')
-                    <p class="notice">Program za odabrani termin trenutačno nije dostupan. Za detalje programa javite se agenciji.</p>
-                    @break
-                @default
-                    <p class="notice">Program ovisi o terminu putovanja. Za aktualne termine i program javite se agenciji.</p>
-            @endswitch
+        @if($itinerary || $programPdfUrl)
+        <section class="trip-itinerary" aria-labelledby="trip-program-heading" data-itinerary="{{ $showItinerary ? $itinerary['kind'] : 'pdf' }}">
+            <h2 id="trip-program-heading">{{ $programPdfUrl ? 'Program putovanja' : 'Vaše putovanje, dan po dan.' }}</h2>
+            @if($programPdfUrl)
+                @include('catalog.pdf-link', ['url' => $programPdfUrl, 'label' => 'Pogledaj cijeli program (PDF)'])
+            @endif
+            @if($showItinerary)
+                @switch($itinerary['kind'])
+                    @case('structured')
+                        <p class="trip-program-variant">{{ $itinerary['name'] }} · {{ $itinerary['day_label'] }}</p>
+                        @foreach($itinerary['days'] as $day)
+                            <article class="itinerary"><h3>{{ $loop->iteration }}. dan · {{ $day['title'] }}</h3>@if(trim($day['description']) !== '')<p>{{ $day['description'] }}</p>@endif</article>
+                        @endforeach
+                        @break
+                    @case('legacy')
+                        @foreach(preg_split('/\R/u', $itinerary['text'], -1, PREG_SPLIT_NO_EMPTY) as $line)
+                            @php($parts = explode('|', $line, 2))
+                            <article class="itinerary">@if(count($parts) === 2)<h3>{{ $loop->iteration }}. {{ $parts[0] }}</h3><p>{{ $parts[1] }}</p>@else<p>{{ $line }}</p>@endif</article>
+                        @endforeach
+                        @break
+                    @case('missing')
+                        <p class="notice">Program za odabrani termin trenutačno nije dostupan. Za detalje programa javite se agenciji.</p>
+                        @break
+                    @default
+                        <p class="notice">Program ovisi o terminu putovanja. Za aktualne termine i program javite se agenciji.</p>
+                @endswitch
+            @endif
         </section>
         @endif
         @if($record->included || $record->excluded)

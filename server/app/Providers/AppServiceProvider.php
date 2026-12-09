@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Filament\Resources\CatalogFields;
 use App\Models\Departure;
 use App\Models\Hotel;
 use App\Models\HotelPackage;
@@ -34,6 +35,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        config(['livewire.temporary_file_upload.rules' => ['required', 'file', 'max:'.CatalogFields::MAX_UPLOAD_SIZE_KB]]);
+
         Notification::configureUsing(fn (Notification $notification) => $notification->seconds(8));
 
         View::composer('catalog.layout', function ($view): void {
